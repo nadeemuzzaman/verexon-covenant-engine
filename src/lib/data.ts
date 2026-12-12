@@ -1,0 +1,269 @@
+// Reads the workspace's covenant data and runs every test. Uses the signed-in
+// user's own database session, so row level security limits every query to
+// their workspace (see migration cov_0001).
+
+import { cache } from "react"
+import { createSupabaseServerClient } from "@/lib/supabase/auth"
+import { getActiveContext, effectiveWatchBuffer, type WorkspaceContext } from "@/lib/workspace"
+import { STATUS_RANK, currentTest, nextTestDate, projectedConcern, runCovenant } from "@/lib/covenants/engine"
+import { checkAll, requiredFields } from "@/lib/covenants/data-quality"
+import type { Covenant, Cure, DataIssue, FinancialField, FinancialPeriod, MetricKey, StepDown, TestResult } from "@/lib/covenants/types"
+import { FINANCIAL_FIELDS } from "@/lib/covenants/types"
+
+type Row = Record<string, unknown>
+const n = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null)
+const s = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null)
+
+export type Borrower = { id: string; name: string; sector: string | null; isSample: boolean }
+import type { FacilityType } from "@/lib/facility-labels"
+export { FACILITY_TYPE_LABEL } from "@/lib/facility-labels"
+export type Facility = {
+  id: string
+  borrowerId: string
+  name: string
+  lender: string | null
+  facilityType: FacilityType
+  commitment: number | null
+  outstanding: number | null
+  signedDate: string | null
+  maturityDate: string | null
+  status: "active" | "repaid" | "in_default"
+  notes: string | null
+  isSample: boolean
+}
+export type Certificate = {
+  id: string
+  facilityId: string
+  testDate: string
+  status: "draft" | "reviewed" | "approved" | "withdrawn"
+  snapshot: CertificateSnapshot
+  inputsHash: string
+  preparedBy: string | null
+  preparedAt: string
+  reviewedBy: string | null
+  reviewedAt: string | null
+  approvedBy: string | null
+  approvedAt: string | null
+  note: string | null
+}
+export type CertificateSnapshot = {
+  facility: { name: string; lender: string | null; borrower: string; commitment: number | null; outstanding: number | null }
+  testDate: string
+  results: (TestResult & { metric: MetricKey; label: string; clauseReference: string | null; definition: string | null })[]
+  periods: { id: string; periodEnd: string; periodMonths: number; isProjection: boolean; source: string; values: Partial<Record<FinancialField, number | null>> }[]
+  openIssues: number
+  preparedFor: string
+  disclaimer: string
+  signatory: { name: string | null; title: string | null }
+}
+
+
+export function toBorrower(r: Row): Borrower {
+  return { id: String(r.id), name: String(r.name), sector: s(r.sector), isSample: Boolean(r.is_sample) }
+}
+export function toFacility(r: Row): Facility {
+  return {
+    id: String(r.id),
+    borrowerId: String(r.borrower_id),
+    name: String(r.name),
+    lender: s(r.lender),
+    facilityType: (r.facility_type as FacilityType) ?? "term_loan",
+    commitment: n(r.commitment),
+    outstanding: n(r.outstanding),
+    signedDate: s(r.signed_date),
+    maturityDate: s(r.maturity_date),
+    status: (r.status as Facility["status"]) ?? "active",
+    notes: s(r.notes),
+    isSample: Boolean(r.is_sample),
+  }
+}
+export function toCovenant(r: Row): Covenant {
+  const steps = Array.isArray(r.step_downs) ? (r.step_downs as Row[]) : []
+  return {
+    id: String(r.id),
+    facilityId: String(r.facility_id),
+    metric: r.metric as MetricKey,
+    operator: r.operator === "min" ? "min" : "max",
+    label: s(r.label),
+    threshold: Number(r.threshold),
+    stepDowns: steps
+      .map((x): StepDown => ({ effectiveFrom: String(x.effective_from ?? x.effectiveFrom ?? ""), threshold: Number(x.threshold) }))
+      .filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.effectiveFrom) && Number.isFinite(x.threshold)),
+    frequency: (r.frequency as Covenant["frequency"]) ?? "quarterly",
+    firstTestDate: String(r.first_test_date),
+    watchBufferPct: n(r.watch_buffer_pct),
+    equityCureAllowed: Boolean(r.equity_cure_allowed),
+    maxCures: Number(r.max_cures ?? 0),
+    definition: s(r.definition),
+    clauseReference: s(r.clause_reference),
+    active: r.active !== false,
+  }
+}
+export function toPeriod(r: Row): FinancialPeriod & { reviewNote: string | null; sourceDetail: string | null } {
+  const values: Partial<Record<FinancialField, number | null>> = {}
+  for (const f of FINANCIAL_FIELDS) values[f] = n(r[f])
+  return {
+    id: String(r.id),
+    borrowerId: String(r.borrower_id),
+    periodEnd: String(r.period_end),
+    periodMonths: Number(r.period_months) as FinancialPeriod["periodMonths"],
+    isProjection: Boolean(r.is_projection),
+    values,
+    source: (r.source as FinancialPeriod["source"]) ?? "manual",
+    issues: Array.isArray(r.issues) ? (r.issues as DataIssue[]) : [],
+    reviewedAt: s(r.reviewed_at),
+    reviewNote: s(r.review_note),
+    sourceDetail: s(r.source_detail),
+  }
+}
+export function toCure(r: Row): Cure {
+  return {
+    id: String(r.id),
+    covenantId: String(r.covenant_id),
+    testDate: String(r.test_date),
+    kind: r.kind as Cure["kind"],
+    amount: n(r.amount),
+    resetThreshold: n(r.reset_threshold),
+    reference: s(r.reference),
+    note: s(r.note),
+  }
+}
+export function toCertificate(r: Row): Certificate {
+  return {
+    id: String(r.id),
+    facilityId: String(r.facility_id),
+    testDate: String(r.test_date),
+    status: r.status as Certificate["status"],
+    snapshot: r.snapshot as CertificateSnapshot,
+    inputsHash: String(r.inputs_hash),
+    preparedBy: s(r.prepared_by),
+    preparedAt: String(r.prepared_at),
+    reviewedBy: s(r.reviewed_by),
+    reviewedAt: s(r.reviewed_at),
+    approvedBy: s(r.approved_by),
+    approvedAt: s(r.approved_at),
+    note: s(r.note),
+  }
+}
+
+export type CovenantView = {
+  covenant: Covenant
+  facility: Facility
+  borrower: Borrower
+  results: TestResult[]
+  current: TestResult | null
+  next: { date: string; result: TestResult | null }
+  projected: TestResult | null
+}
+
+export type WorkspaceData = {
+  ctx: WorkspaceContext
+  today: string
+  connected: boolean
+  loadError: string | null
+  borrowers: Borrower[]
+  facilities: Facility[]
+  covenants: Covenant[]
+  periods: (FinancialPeriod & { reviewNote: string | null; sourceDetail: string | null })[]
+  cures: Cure[]
+  views: CovenantView[]
+  /** Current data issues per period (recomputed on read, so they follow covenant changes). */
+  issues: Map<string, DataIssue[]>
+  hasSample: boolean
+}
+
+export function todayIso(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/** Everything a page needs, with every covenant tested. Cached for one request. */
+export const getWorkspaceData = cache(async (): Promise<WorkspaceData | null> => {
+  const ctx = await getActiveContext()
+  if (!ctx) return null
+  const supabase = await createSupabaseServerClient()
+  const today = todayIso()
+  const empty: WorkspaceData = {
+    ctx, today, connected: false, loadError: null, borrowers: [], facilities: [], covenants: [], periods: [], cures: [], views: [], issues: new Map(), hasSample: false,
+  }
+  if (!supabase) return empty
+
+  const [b, f, c, p, k] = await Promise.all([
+    supabase.from("cov_borrowers").select("*").order("name"),
+    supabase.from("cov_facilities").select("*").order("created_at"),
+    supabase.from("cov_covenants").select("*").order("created_at"),
+    supabase.from("cov_financials").select("*").order("period_end"),
+    supabase.from("cov_cures").select("*").order("test_date"),
+  ])
+  const err = b.error ?? f.error ?? c.error ?? p.error ?? k.error
+  if (err) {
+    console.error("[covenant-engine][data] load failed:", err.message)
+    return { ...empty, loadError: err.message }
+  }
+
+  const borrowers = (b.data ?? []).map(toBorrower)
+  const facilities = (f.data ?? []).map(toFacility)
+  const covenants = (c.data ?? []).map(toCovenant)
+  const periods = (p.data ?? []).map(toPeriod)
+  const cures = (k.data ?? []).map(toCure)
+  const buffer = effectiveWatchBuffer(ctx)
+
+  const borrowerById = new Map(borrowers.map((x) => [x.id, x]))
+  const facilityById = new Map(facilities.map((x) => [x.id, x]))
+  const periodsByBorrower = new Map<string, typeof periods>()
+  for (const x of periods) periodsByBorrower.set(x.borrowerId, [...(periodsByBorrower.get(x.borrowerId) ?? []), x])
+
+  const views: CovenantView[] = []
+  for (const cov of covenants) {
+    const facility = facilityById.get(cov.facilityId)
+    if (!facility) continue
+    const borrower = borrowerById.get(facility.borrowerId)
+    if (!borrower) continue
+    if (!cov.active || facility.status === "repaid") {
+      views.push({ covenant: cov, facility, borrower, results: [], current: null, next: { date: "", result: null }, projected: null })
+      continue
+    }
+    const results = runCovenant(cov, periodsByBorrower.get(borrower.id) ?? [], cures, { today, defaultWatchBufferPct: buffer, horizonMonths: 12 })
+    const nextDate = nextTestDate(cov, today)
+    views.push({
+      covenant: cov,
+      facility,
+      borrower,
+      results,
+      current: currentTest(results, today),
+      next: { date: nextDate, result: results.find((r) => r.testDate === nextDate) ?? null },
+      projected: projectedConcern(results, today),
+    })
+  }
+
+  const issues = new Map<string, DataIssue[]>()
+  for (const borrower of borrowers) {
+    const bPeriods = periodsByBorrower.get(borrower.id) ?? []
+    const facIds = new Set(facilities.filter((x) => x.borrowerId === borrower.id).map((x) => x.id))
+    const required = requiredFields(covenants.filter((x) => facIds.has(x.facilityId)))
+    for (const [id, list] of checkAll(bPeriods, required)) {
+      // Provenance flags recorded at import (e.g. from CFO Suite) can't be recomputed; keep them.
+      const stored = (bPeriods.find((x) => x.id === id)?.issues ?? []).filter((i) => i.code.startsWith("cfo_"))
+      issues.set(id, [...stored, ...list])
+    }
+  }
+
+  return {
+    ctx, today, connected: true, loadError: null, borrowers, facilities, covenants, periods, cures, views, issues,
+    hasSample: borrowers.some((x) => x.isSample) || facilities.some((x) => x.isSample),
+  }
+})
+
+export function worstFirst(a: CovenantView, b: CovenantView): number {
+  const ra = a.current ? STATUS_RANK[a.current.status] : 9
+  const rb = b.current ? STATUS_RANK[b.current.status] : 9
+  if (ra !== rb) return ra - rb
+  return (a.current?.headroomPct ?? 9) - (b.current?.headroomPct ?? 9)
+}
+
+/** Warnings that still need a reviewer's sign-off. */
+export function unreviewedWarnings(data: WorkspaceData, borrowerId?: string): { periodId: string; issues: DataIssue[] }[] {
+  return data.periods
+    .filter((p) => (!borrowerId || p.borrowerId === borrowerId) && !p.reviewedAt)
+    .map((p) => ({ periodId: p.id, issues: (data.issues.get(p.id) ?? []).filter((i) => i.severity === "warning") }))
+    .filter((x) => x.issues.length > 0)
+}

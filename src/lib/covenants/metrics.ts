@@ -1,0 +1,471 @@
+// The covenant library: each financial covenant's standard definition, the
+// direction of the test, the inputs it needs and how it is calculated.
+//
+// Definitions follow common leveraged and mid-market facility drafting. Every
+// facility agreement defines its own terms, so each covenant in a workspace
+// also carries the agreement's own wording (definition, clause reference),
+// shown next to the result. The calculation here is the standard one; where
+// the agreement differs, the user records the difference and an adjustment.
+
+import { ltm, pointBalance, selectLtmPeriods } from "./periods"
+import type { BalanceField, Component, FinancialPeriod, FlowField, MetricKey, Operator } from "./types"
+
+export type MetricKind = "ratio" | "amount"
+
+export type MetricDef = {
+  key: MetricKey
+  name: string
+  short: string
+  operator: Operator
+  kind: MetricKind
+  /** Plain-words formula shown to the user. */
+  formula: string
+  /** What the covenant protects, one sentence. */
+  purpose: string
+  /** Typical market range, as guidance only. */
+  typical: string
+  flows: FlowField[]
+  balances: BalanceField[]
+  /** What an equity cure adds to. */
+  cureTarget: "ebitda" | "cash" | "equity" | "current_assets" | null
+  defaultThreshold: number
+}
+
+export const METRICS: Record<MetricKey, MetricDef> = {
+  net_leverage: {
+    key: "net_leverage",
+    name: "Net leverage",
+    short: "Net debt / EBITDA",
+    operator: "max",
+    kind: "ratio",
+    formula: "(Total debt - Cash) / LTM adjusted EBITDA",
+    purpose: "Caps debt relative to earnings, the lender's main measure of repayment capacity.",
+    typical: "Senior: 2.5x to 4.0x. Unitranche: 4.0x to 6.0x.",
+    flows: ["ebitda", "ebitda_addbacks"],
+    balances: ["total_debt", "cash"],
+    cureTarget: "ebitda",
+    defaultThreshold: 3.5,
+  },
+  total_leverage: {
+    key: "total_leverage",
+    name: "Total leverage",
+    short: "Debt / EBITDA",
+    operator: "max",
+    kind: "ratio",
+    formula: "Total debt / LTM adjusted EBITDA",
+    purpose: "Caps gross debt relative to earnings, without credit for cash held.",
+    typical: "3.0x to 5.0x.",
+    flows: ["ebitda", "ebitda_addbacks"],
+    balances: ["total_debt"],
+    cureTarget: "ebitda",
+    defaultThreshold: 4,
+  },
+  interest_cover: {
+    key: "interest_cover",
+    name: "Interest cover",
+    short: "EBITDA / Interest",
+    operator: "min",
+    kind: "ratio",
+    formula: "LTM adjusted EBITDA / LTM interest expense",
+    purpose: "Checks that earnings comfortably pay the interest bill.",
+    typical: "2.0x to 4.0x.",
+    flows: ["ebitda", "ebitda_addbacks", "interest_expense"],
+    balances: [],
+    cureTarget: "ebitda",
+    defaultThreshold: 3,
+  },
+  dscr: {
+    key: "dscr",
+    name: "Debt service cover",
+    short: "DSCR",
+    operator: "min",
+    kind: "ratio",
+    formula: "(LTM adjusted EBITDA - LTM cash taxes - LTM capex) / (LTM interest + LTM scheduled principal)",
+    purpose: "Checks that cash flow available for debt service covers interest and scheduled repayments.",
+    typical: "1.10x to 1.35x.",
+    flows: ["ebitda", "ebitda_addbacks", "taxes_paid", "capex", "interest_expense", "scheduled_principal"],
+    balances: [],
+    cureTarget: "ebitda",
+    defaultThreshold: 1.2,
+  },
+  fccr: {
+    key: "fccr",
+    name: "Fixed charge cover",
+    short: "FCCR",
+    operator: "min",
+    kind: "ratio",
+    formula: "(LTM adjusted EBITDA - LTM cash taxes - LTM capex) / (LTM interest + LTM scheduled principal + LTM lease payments)",
+    purpose: "Like debt service cover, but also counts lease and rent payments as fixed charges.",
+    typical: "1.0x to 1.25x.",
+    flows: ["ebitda", "ebitda_addbacks", "taxes_paid", "capex", "interest_expense", "scheduled_principal", "lease_payments"],
+    balances: [],
+    cureTarget: "ebitda",
+    defaultThreshold: 1.1,
+  },
+  current_ratio: {
+    key: "current_ratio",
+    name: "Current ratio",
+    short: "Current ratio",
+    operator: "min",
+    kind: "ratio",
+    formula: "Current assets / Current liabilities, at the test date",
+    purpose: "Checks short-term liquidity: current assets cover current obligations.",
+    typical: "1.0x to 1.5x.",
+    flows: [],
+    balances: ["current_assets", "current_liabilities"],
+    cureTarget: "current_assets",
+    defaultThreshold: 1.2,
+  },
+  min_liquidity: {
+    key: "min_liquidity",
+    name: "Minimum liquidity",
+    short: "Minimum cash",
+    operator: "min",
+    kind: "amount",
+    formula: "Cash and cash equivalents at the test date",
+    purpose: "Keeps a cash floor, common in venture debt and for loss-making borrowers.",
+    typical: "Often 3 to 6 months of operating cash burn.",
+    flows: [],
+    balances: ["cash"],
+    cureTarget: "cash",
+    defaultThreshold: 1_000_000,
+  },
+  min_net_worth: {
+    key: "min_net_worth",
+    name: "Minimum net worth",
+    short: "Net worth",
+    operator: "min",
+    kind: "amount",
+    formula: "Total equity at the test date",
+    purpose: "Keeps a cushion of shareholder capital below the lender.",
+    typical: "Set against the opening balance sheet, often with a step-up.",
+    flows: [],
+    balances: ["total_equity"],
+    cureTarget: "equity",
+    defaultThreshold: 5_000_000,
+  },
+  min_tangible_net_worth: {
+    key: "min_tangible_net_worth",
+    name: "Minimum tangible net worth",
+    short: "Tangible net worth",
+    operator: "min",
+    kind: "amount",
+    formula: "Total equity - Intangible assets and goodwill, at the test date",
+    purpose: "Net worth backed by tangible assets, excluding goodwill and intangibles.",
+    typical: "Set against the opening balance sheet.",
+    flows: [],
+    balances: ["total_equity", "intangible_assets"],
+    cureTarget: "equity",
+    defaultThreshold: 3_000_000,
+  },
+  max_capex: {
+    key: "max_capex",
+    name: "Maximum capital expenditure",
+    short: "Capex cap",
+    operator: "max",
+    kind: "amount",
+    formula: "LTM capital expenditure",
+    purpose: "Limits cash spent on fixed assets so it stays available for debt service.",
+    typical: "Set from the business plan, often with a carry-forward.",
+    flows: ["capex"],
+    balances: [],
+    cureTarget: null,
+    defaultThreshold: 2_000_000,
+  },
+  gearing: {
+    key: "gearing",
+    name: "Gearing",
+    short: "Debt / Equity",
+    operator: "max",
+    kind: "ratio",
+    formula: "Total debt / Total equity, at the test date",
+    purpose: "Caps debt relative to shareholder capital.",
+    typical: "1.0x to 2.5x.",
+    flows: [],
+    balances: ["total_debt", "total_equity"],
+    cureTarget: "equity",
+    defaultThreshold: 2,
+  },
+  min_revenue: {
+    key: "min_revenue",
+    name: "Minimum revenue",
+    short: "LTM revenue",
+    operator: "min",
+    kind: "amount",
+    formula: "LTM revenue",
+    purpose: "Performance floor used in venture and growth debt, where EBITDA is not yet positive.",
+    typical: "Set at 70% to 80% of plan.",
+    flows: ["revenue"],
+    balances: [],
+    cureTarget: null,
+    defaultThreshold: 10_000_000,
+  },
+  min_ebitda: {
+    key: "min_ebitda",
+    name: "Minimum EBITDA",
+    short: "LTM EBITDA",
+    operator: "min",
+    kind: "amount",
+    formula: "LTM adjusted EBITDA",
+    purpose: "Earnings floor, common where leverage is low or for turnaround borrowers.",
+    typical: "Set at 75% to 85% of plan.",
+    flows: ["ebitda", "ebitda_addbacks"],
+    balances: [],
+    cureTarget: "ebitda",
+    defaultThreshold: 2_000_000,
+  },
+}
+
+export const METRIC_LIST: MetricDef[] = Object.values(METRICS)
+
+export type MetricComputation = {
+  value: number | null
+  components: Component[]
+  notes: string[]
+  periodIds: string[]
+  /** Set when the value can't be calculated. */
+  missing: string | null
+  /** A result that fails regardless of threshold (e.g. leverage on negative EBITDA). */
+  forcedBreach: string | null
+  /** A result that passes regardless of threshold (e.g. interest cover with no interest). */
+  forcedPass: string | null
+  /** Inputs for the cushion calculation. */
+  cushion: { label: string; amount: number; pctOfBase: number | null } | null
+  projected: boolean
+}
+
+type Ctx = {
+  periods: FinancialPeriod[]
+  testDate: string
+  threshold: number
+  cure: { target: MetricDef["cureTarget"]; amount: number } | null
+}
+
+function finish(partial: Partial<MetricComputation>): MetricComputation {
+  return {
+    value: null,
+    components: [],
+    notes: [],
+    periodIds: [],
+    missing: null,
+    forcedBreach: null,
+    forcedPass: null,
+    cushion: null,
+    projected: false,
+    ...partial,
+  }
+}
+
+/** Computes one covenant metric at a test date from the borrower's periods. */
+export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
+  const notes: string[] = []
+  const components: Component[] = []
+  const used = new Map<string, FinancialPeriod>()
+  let missing: string | null = null
+
+  const flows: Partial<Record<FlowField, number>> = {}
+  for (const f of def.flows) {
+    if (f === "ebitda_addbacks") {
+      // Blank adjustments mean none were claimed for that period.
+      const sel = selectLtmPeriods(ctx.periods, ctx.testDate)
+      if (!sel.gapAt) {
+        flows[f] = sel.chosen.reduce((sum, p) => {
+          const v = p.values.ebitda_addbacks
+          return sum + (typeof v === "number" && Number.isFinite(v) ? v : 0)
+        }, 0)
+      }
+      continue
+    }
+    const r = ltm(ctx.periods, ctx.testDate, f)
+    for (const p of r.periods) used.set(p.id, p)
+    if (r.value === null) {
+      missing = missing ?? r.missing
+      continue
+    }
+    if (r.mixedLengths && !notes.some((n) => n.startsWith("LTM built"))) notes.push("LTM built from periods of different lengths.")
+    flows[f] = r.value
+  }
+  const balances: Partial<Record<BalanceField, number>> = {}
+  for (const b of def.balances) {
+    const r = pointBalance(ctx.periods, ctx.testDate, b)
+    if (r.period) used.set(r.period.id, r.period)
+    if (r.value === null) {
+      missing = missing ?? r.missing
+      continue
+    }
+    balances[b] = r.value
+  }
+
+  const periodIds = [...used.keys()]
+  const projected = [...used.values()].some((p) => p.isProjection)
+  if (missing) return finish({ missing, notes, periodIds, projected })
+
+  const cureAmt = ctx.cure?.amount ?? 0
+  const ebitdaReported = flows.ebitda ?? 0
+  const addbacks = flows.ebitda_addbacks ?? 0
+  let ebitda = ebitdaReported + addbacks
+  if (def.flows.includes("ebitda")) {
+    components.push({ label: "LTM EBITDA (reported)", value: ebitdaReported, field: "ebitda", basis: "ltm" })
+    components.push({ label: "Permitted adjustments", value: addbacks, field: "ebitda_addbacks", basis: "ltm" })
+    if (ctx.cure?.target === "ebitda" && cureAmt) {
+      components.push({ label: "Equity cure (deemed EBITDA)", value: cureAmt })
+      ebitda += cureAmt
+    }
+    components.push({ label: "LTM adjusted EBITDA", value: ebitda })
+    if (ebitdaReported > 0 && addbacks / ebitdaReported > 0.25) {
+      notes.push(`Adjustments are ${Math.round((addbacks / ebitdaReported) * 100)}% of reported EBITDA. Many facilities cap them at 15% to 25%.`)
+    }
+  }
+
+  const t = ctx.threshold
+  switch (def.key) {
+    case "net_leverage":
+    case "total_leverage": {
+      const debt = balances.total_debt ?? 0
+      const cash = def.key === "net_leverage" ? (balances.cash ?? 0) : 0
+      const netDebt = debt - cash
+      components.unshift({ label: "Total debt", value: debt, field: "total_debt", basis: "point" })
+      if (def.key === "net_leverage") {
+        components.splice(1, 0, { label: "Cash", value: cash, field: "cash", basis: "point" })
+        components.splice(2, 0, { label: "Net debt", value: netDebt })
+      }
+      if (netDebt <= 0) {
+        return finish({ value: 0, components, notes: [...notes, "Cash exceeds debt, so net debt is nil."], periodIds, forcedPass: "No net debt.", projected })
+      }
+      if (ebitda <= 0) {
+        return finish({ value: null, components, notes, periodIds, forcedBreach: "Adjusted EBITDA is zero or negative, so the leverage test can't be met.", projected })
+      }
+      const value = netDebt / ebitda
+      const minEbitda = netDebt / t
+      return finish({
+        value,
+        components,
+        notes,
+        periodIds,
+        projected,
+        cushion: { label: "EBITDA can fall by", amount: ebitda - minEbitda, pctOfBase: (ebitda - minEbitda) / ebitda },
+      })
+    }
+    case "interest_cover": {
+      const interest = flows.interest_expense ?? 0
+      components.push({ label: "LTM interest expense", value: interest, field: "interest_expense", basis: "ltm" })
+      if (interest < 0) notes.push("Interest is entered as a negative number. Check the sign: interest expense should be positive.")
+      if (interest <= 0) return finish({ value: null, components, notes, periodIds, forcedPass: "No interest expense in the period.", projected })
+      const value = ebitda / interest
+      const need = t * interest
+      return finish({
+        value,
+        components,
+        notes,
+        periodIds,
+        projected,
+        cushion: { label: "EBITDA can fall by", amount: ebitda - need, pctOfBase: ebitda > 0 ? (ebitda - need) / ebitda : null },
+      })
+    }
+    case "dscr":
+    case "fccr": {
+      const taxes = flows.taxes_paid ?? 0
+      const capex = flows.capex ?? 0
+      const cfads = ebitda - taxes - capex
+      const interest = flows.interest_expense ?? 0
+      const principal = flows.scheduled_principal ?? 0
+      const leases = def.key === "fccr" ? (flows.lease_payments ?? 0) : 0
+      const service = interest + principal + leases
+      components.push({ label: "LTM cash taxes", value: -taxes, field: "taxes_paid", basis: "ltm" })
+      components.push({ label: "LTM capex", value: -capex, field: "capex", basis: "ltm" })
+      components.push({ label: "Cash flow available", value: cfads })
+      components.push({ label: "LTM interest", value: interest, field: "interest_expense", basis: "ltm" })
+      components.push({ label: "LTM scheduled principal", value: principal, field: "scheduled_principal", basis: "ltm" })
+      if (def.key === "fccr") components.push({ label: "LTM lease payments", value: leases, field: "lease_payments", basis: "ltm" })
+      components.push({ label: def.key === "fccr" ? "Fixed charges" : "Debt service", value: service })
+      if (capex < 0 || taxes < 0) notes.push("Capex or taxes are negative. Enter cash outflows as positive numbers; the engine subtracts them.")
+      if (service <= 0) return finish({ value: null, components, notes, periodIds, forcedPass: "No debt service in the period.", projected })
+      const value = cfads / service
+      const need = t * service
+      return finish({
+        value,
+        components,
+        notes,
+        periodIds,
+        projected,
+        cushion: { label: "Cash flow available can fall by", amount: cfads - need, pctOfBase: cfads > 0 ? (cfads - need) / cfads : null },
+      })
+    }
+    case "current_ratio": {
+      let ca = balances.current_assets ?? 0
+      const cl = balances.current_liabilities ?? 0
+      components.push({ label: "Current assets", value: ca, field: "current_assets", basis: "point" })
+      if (ctx.cure?.target === "current_assets" && cureAmt) {
+        components.push({ label: "Equity cure (cash injected)", value: cureAmt })
+        ca += cureAmt
+      }
+      components.push({ label: "Current liabilities", value: cl, field: "current_liabilities", basis: "point" })
+      if (cl <= 0) return finish({ value: null, components, notes, periodIds, forcedPass: "No current liabilities.", projected })
+      const value = ca / cl
+      return finish({
+        value,
+        components,
+        notes,
+        periodIds,
+        projected,
+        cushion: { label: "Current assets can fall by", amount: ca - t * cl, pctOfBase: ca > 0 ? (ca - t * cl) / ca : null },
+      })
+    }
+    case "gearing": {
+      const debt = balances.total_debt ?? 0
+      let equity = balances.total_equity ?? 0
+      components.push({ label: "Total debt", value: debt, field: "total_debt", basis: "point" })
+      components.push({ label: "Total equity", value: equity, field: "total_equity", basis: "point" })
+      if (ctx.cure?.target === "equity" && cureAmt) {
+        components.push({ label: "Equity cure", value: cureAmt })
+        equity += cureAmt
+      }
+      if (equity <= 0) return finish({ value: null, components, notes, periodIds, forcedBreach: "Equity is zero or negative, so the gearing test can't be met.", projected })
+      const value = debt / equity
+      const minEquity = debt / t
+      return finish({ value, components, notes, periodIds, projected, cushion: { label: "Equity can fall by", amount: equity - minEquity, pctOfBase: (equity - minEquity) / equity } })
+    }
+    case "min_liquidity":
+    case "min_net_worth":
+    case "min_tangible_net_worth": {
+      let value: number
+      let label: string
+      if (def.key === "min_liquidity") {
+        value = balances.cash ?? 0
+        label = "Cash"
+        components.push({ label: "Cash", value, field: "cash", basis: "point" })
+      } else {
+        const equity = balances.total_equity ?? 0
+        components.push({ label: "Total equity", value: equity, field: "total_equity", basis: "point" })
+        if (def.key === "min_tangible_net_worth") {
+          const intang = balances.intangible_assets ?? 0
+          components.push({ label: "Less intangibles and goodwill", value: -intang, field: "intangible_assets", basis: "point" })
+          value = equity - intang
+          label = "Tangible net worth"
+        } else {
+          value = equity
+          label = "Net worth"
+        }
+      }
+      if (ctx.cure && cureAmt && (ctx.cure.target === "cash" || ctx.cure.target === "equity")) {
+        components.push({ label: "Equity cure", value: cureAmt })
+        value += cureAmt
+      }
+      components.push({ label, value })
+      return finish({ value, components, notes, periodIds, projected, cushion: { label: `${label} can fall by`, amount: value - t, pctOfBase: value > 0 ? (value - t) / value : null } })
+    }
+    case "max_capex": {
+      const capex = flows.capex ?? 0
+      components.push({ label: "LTM capex", value: capex, field: "capex", basis: "ltm" })
+      return finish({ value: capex, components, notes, periodIds, projected, cushion: { label: "Capex can rise by", amount: t - capex, pctOfBase: t > 0 ? (t - capex) / t : null } })
+    }
+    case "min_revenue": {
+      const revenue = flows.revenue ?? 0
+      components.push({ label: "LTM revenue", value: revenue, field: "revenue", basis: "ltm" })
+      return finish({ value: revenue, components, notes, periodIds, projected, cushion: { label: "Revenue can fall by", amount: revenue - t, pctOfBase: revenue > 0 ? (revenue - t) / revenue : null } })
+    }
+    case "min_ebitda": {
+      return finish({ value: ebitda, components, notes, periodIds, projected, cushion: { label: "EBITDA can fall by", amount: ebitda - t, pctOfBase: ebitda > 0 ? (ebitda - t) / ebitda : null } })
+    }
+  }
+}
