@@ -1,0 +1,93 @@
+// "What needs attention": a short, ranked list built by fixed rules from the
+// test results, so it says the same thing every time for the same figures.
+
+import { METRICS } from "@/lib/covenants/metrics"
+import { covenantTitle, daysBetween, fmtDate, fmtPct } from "@/lib/covenants/format"
+import { unreviewedWarnings, type WorkspaceData } from "@/lib/data"
+
+export type BriefingItem = {
+  severity: "critical" | "warning" | "info"
+  title: string
+  body: string
+  href: string
+  action: string
+}
+
+export function buildBriefing(data: WorkspaceData): BriefingItem[] {
+  const out: BriefingItem[] = []
+  const lender = data.ctx.perspective === "lender"
+  const who = (v: WorkspaceData["views"][number]) => (lender ? `${v.borrower.name}, ${v.facility.name}` : v.facility.name)
+
+  for (const v of data.views) {
+    const c = v.current
+    if (!c) continue
+    const name = covenantTitle(v.covenant)
+    if (c.status === "breach") {
+      const cure = v.covenant.equityCureAllowed ? " The facility allows equity cures." : ""
+      out.push({
+        severity: "critical",
+        title: `${name} breached at ${fmtDate(c.testDate)}`,
+        body: `${who(v)}. ${c.notes[0] ?? "The result is outside the threshold."}${cure} Record a waiver, cure or reset once agreed with the lender.`,
+        href: `/facilities/${v.facility.id}#${v.covenant.id}`,
+        action: "Open covenant",
+      })
+    } else if (c.status === "not_available") {
+      out.push({
+        severity: "warning",
+        title: `${name} can't be tested for ${fmtDate(c.testDate)}`,
+        body: `${who(v)}. ${c.notes[0] ?? "Figures are missing."}`,
+        href: "/financials",
+        action: "Add figures",
+      })
+    } else if (c.status === "watch") {
+      out.push({
+        severity: "warning",
+        title: `${name} is close to its limit`,
+        body: `${who(v)}. Headroom ${fmtPct(c.headroomPct)} at ${fmtDate(c.testDate)}${c.cushion ? `; ${c.cushion.label.toLowerCase()} ${fmtPct(c.cushion.pctOfBase)} before a breach` : ""}.`,
+        href: `/facilities/${v.facility.id}#${v.covenant.id}`,
+        action: "Open covenant",
+      })
+    }
+    if (v.projected) {
+      out.push({
+        severity: v.projected.status === "breach" ? "critical" : "warning",
+        title: `${name} projected to ${v.projected.status === "breach" ? "breach" : "fall into watch"} at ${fmtDate(v.projected.testDate)}`,
+        body: `${who(v)}. Based on the projections entered. ${v.projected.status === "breach" ? "Time to plan a conversation with the lender, a cure or a reset." : "Headroom narrows to " + fmtPct(v.projected.headroomPct) + "."}`,
+        href: `/facilities/${v.facility.id}#${v.covenant.id}`,
+        action: "See projection",
+      })
+    }
+  }
+
+  // Tests coming up soon with no figures yet.
+  const soon = data.views.filter((v) => v.next.date && daysBetween(data.today, v.next.date) <= 45 && daysBetween(data.today, v.next.date) >= 0)
+  if (soon.length) {
+    const first = soon.sort((a, b) => a.next.date.localeCompare(b.next.date))[0]
+    out.push({
+      severity: "info",
+      title: `${soon.length} test${soon.length === 1 ? "" : "s"} due in the next 45 days`,
+      body: `First: ${covenantTitle(first.covenant)} (${first.facility.name}) on ${fmtDate(first.next.date)}, ${daysBetween(data.today, first.next.date)} days away. Certificates are usually due 45 to 90 days after the test date.`,
+      href: "/tests",
+      action: "Open calendar",
+    })
+  }
+
+  const flagged = unreviewedWarnings(data)
+  if (flagged.length) {
+    const n = flagged.reduce((s, x) => s + x.issues.length, 0)
+    out.push({
+      severity: "warning",
+      title: `${n} input check${n === 1 ? "" : "s"} waiting for review`,
+      body: `Across ${flagged.length} period${flagged.length === 1 ? "" : "s"}. Certificates using these periods can't be approved until each is reviewed.`,
+      href: "/financials",
+      action: "Review inputs",
+    })
+  }
+
+  const rank = { critical: 0, warning: 1, info: 2 }
+  return out.sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, 8)
+}
+
+export function metricKindOf(metric: keyof typeof METRICS) {
+  return METRICS[metric].kind
+}

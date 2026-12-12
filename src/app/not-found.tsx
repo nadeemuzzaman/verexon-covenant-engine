@@ -1,27 +1,20 @@
-'use client';
-
-import { useRouter } from 'next/navigation';
-
-import { Button } from '@/components/ui/button';
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
+import { LandmarkIcon } from "lucide-react"
 
 export default function NotFound() {
-  const router = useRouter();
-
   return (
-    <div className='absolute top-1/2 left-1/2 mb-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center text-center'>
-      <span className='from-foreground bg-linear-to-b to-transparent bg-clip-text text-[10rem] leading-none font-extrabold text-transparent'>
-        404
-      </span>
-      <h2 className='font-heading my-2 text-2xl font-bold'>Something&apos;s missing</h2>
-      <p>Sorry, the page you are looking for doesn&apos;t exist or has been moved.</p>
-      <div className='mt-8 flex justify-center gap-2'>
-        <Button onClick={() => router.back()} variant='default' size='lg'>
-          Go back
-        </Button>
-        <Button onClick={() => router.push('/dashboard')} variant='ghost' size='lg'>
-          Back to Home
-        </Button>
+    <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-4 text-center">
+      <div className="flex size-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+        <LandmarkIcon className="size-8" />
       </div>
+      <div className="space-y-2">
+        <h1 className="text-4xl font-bold tabular-nums">404</h1>
+        <p className="text-muted-foreground">This page doesn&apos;t exist.</p>
+      </div>
+      <Button render={<Link href="/dashboard" />}>
+        Back to Dashboard
+      </Button>
     </div>
-  );
+  )
 }

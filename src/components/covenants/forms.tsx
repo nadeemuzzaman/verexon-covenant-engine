@@ -1,0 +1,241 @@
+"use client"
+
+import { useActionState, useState } from "react"
+import { Loader2Icon } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { saveBorrowerAction, saveCovenantAction, saveCureAction, saveFacilityAction } from "@/app/(dashboard)/actions"
+import { METRIC_LIST, METRICS } from "@/lib/covenants/metrics"
+import type { Covenant, MetricKey } from "@/lib/covenants/types"
+import type { Borrower, Facility } from "@/lib/data"
+import { FACILITY_TYPE_LABEL } from "@/lib/facility-labels"
+import { Field, FormResult, selectCls, textareaCls } from "./form-result"
+
+function Submit({ pending, label }: { pending: boolean; label: string }) {
+  return (
+    <Button type="submit" disabled={pending}>
+      {pending && <Loader2Icon className="size-4 animate-spin" />}
+      {label}
+    </Button>
+  )
+}
+
+export function BorrowerForm({ borrower, onDone }: { borrower?: Borrower; onDone?: () => void }) {
+  const [state, action, pending] = useActionState(saveBorrowerAction, undefined)
+  return (
+    <form action={action} className="grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end" onSubmit={() => onDone?.()}>
+      {borrower && <input type="hidden" name="id" value={borrower.id} />}
+      <Field label="Borrower name" htmlFor="b-name">
+        <Input id="b-name" name="name" defaultValue={borrower?.name} maxLength={160} required placeholder="Company legal name" />
+      </Field>
+      <Field label="Sector" htmlFor="b-sector">
+        <Input id="b-sector" name="sector" defaultValue={borrower?.sector ?? ""} maxLength={80} placeholder="Optional" />
+      </Field>
+      <Submit pending={pending} label={borrower ? "Save" : "Add borrower"} />
+      <FormResult state={state} className="sm:col-span-3" />
+    </form>
+  )
+}
+
+export function FacilityForm({ facility, borrowers, perspective }: { facility?: Facility; borrowers: Borrower[]; perspective: "borrower" | "lender" }) {
+  const [state, action, pending] = useActionState(saveFacilityAction, undefined)
+  const needsBorrower = perspective === "lender" || borrowers.length > 1
+  return (
+    <form action={action} className="space-y-4">
+      {facility && <input type="hidden" name="id" value={facility.id} />}
+      <div className="grid gap-4 md:grid-cols-2">
+        {needsBorrower ? (
+          <Field label="Borrower" htmlFor="f-borrower">
+            <select id="f-borrower" name="borrower_id" className={selectCls} defaultValue={facility?.borrowerId ?? borrowers[0]?.id ?? ""} required>
+              {borrowers.length === 0 && <option value="">Add a borrower first</option>}
+              {borrowers.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          facility && <input type="hidden" name="borrower_id" value={facility.borrowerId} />
+        )}
+        <Field label="Facility name" htmlFor="f-name" hint="As it appears in the agreement, e.g. Senior term loan B.">
+          <Input id="f-name" name="name" defaultValue={facility?.name} maxLength={160} required />
+        </Field>
+        <Field label={perspective === "lender" ? "Lender or agent" : "Lender"} htmlFor="f-lender">
+          <Input id="f-lender" name="lender" defaultValue={facility?.lender ?? ""} maxLength={160} />
+        </Field>
+        <Field label="Type" htmlFor="f-type">
+          <select id="f-type" name="facility_type" className={selectCls} defaultValue={facility?.facilityType ?? "term_loan"}>
+            {Object.entries(FACILITY_TYPE_LABEL).map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Commitment ($)" htmlFor="f-commitment">
+          <Input id="f-commitment" name="commitment" inputMode="decimal" defaultValue={facility?.commitment ?? ""} placeholder="25,000,000" />
+        </Field>
+        <Field label="Amount outstanding ($)" htmlFor="f-outstanding">
+          <Input id="f-outstanding" name="outstanding" inputMode="decimal" defaultValue={facility?.outstanding ?? ""} placeholder="21,500,000" />
+        </Field>
+        <Field label="Signed" htmlFor="f-signed">
+          <Input id="f-signed" name="signed_date" type="date" defaultValue={facility?.signedDate ?? ""} />
+        </Field>
+        <Field label="Maturity" htmlFor="f-maturity">
+          <Input id="f-maturity" name="maturity_date" type="date" defaultValue={facility?.maturityDate ?? ""} />
+        </Field>
+        <Field label="Status" htmlFor="f-status">
+          <select id="f-status" name="status" className={selectCls} defaultValue={facility?.status ?? "active"}>
+            <option value="active">Active</option>
+            <option value="in_default">In default</option>
+            <option value="repaid">Repaid (stops testing)</option>
+          </select>
+        </Field>
+        <Field label="Notes" htmlFor="f-notes" className="md:col-span-2">
+          <textarea id="f-notes" name="notes" rows={2} maxLength={2000} defaultValue={facility?.notes ?? ""} className={textareaCls} />
+        </Field>
+      </div>
+      <div className="flex items-center gap-3">
+        <Submit pending={pending} label={facility ? "Save facility" : "Add facility"} />
+      </div>
+      <FormResult state={state} />
+    </form>
+  )
+}
+
+export function CovenantForm({ facilityId, covenant, defaultBuffer }: { facilityId: string; covenant?: Covenant; defaultBuffer: number }) {
+  const [state, action, pending] = useActionState(saveCovenantAction, undefined)
+  const [metric, setMetric] = useState<MetricKey>(covenant?.metric ?? "net_leverage")
+  const [cure, setCure] = useState(covenant?.equityCureAllowed ?? false)
+  const def = METRICS[metric]
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="facility_id" value={facilityId} />
+      {covenant && <input type="hidden" name="id" value={covenant.id} />}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Field label="Covenant" htmlFor="c-metric" className="md:col-span-2">
+          <select id="c-metric" name="metric" className={selectCls} value={metric} onChange={(e) => setMetric(e.target.value as MetricKey)}>
+            {METRIC_LIST.map((m) => (
+              <option key={m.key} value={m.key}>{m.name} ({m.operator === "max" ? "maximum" : "minimum"})</option>
+            ))}
+          </select>
+        </Field>
+        <Field label={def.kind === "ratio" ? `${def.operator === "max" ? "Maximum" : "Minimum"} (x)` : `${def.operator === "max" ? "Maximum" : "Minimum"} ($)`} htmlFor="c-threshold" hint={`Typical: ${def.typical}`}>
+          <Input id="c-threshold" name="threshold" inputMode="decimal" key={metric} defaultValue={covenant?.metric === metric ? covenant.threshold : def.defaultThreshold} required />
+        </Field>
+      </div>
+      <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">Calculation: </span>
+        {def.formula}. {def.purpose}
+      </p>
+      <div className="grid gap-4 md:grid-cols-4">
+        <Field label="Name on reports" htmlFor="c-label" hint="Optional. Defaults to the covenant name.">
+          <Input id="c-label" name="label" defaultValue={covenant?.label ?? ""} maxLength={120} placeholder={def.name} />
+        </Field>
+        <Field label="Tested" htmlFor="c-frequency">
+          <select id="c-frequency" name="frequency" className={selectCls} defaultValue={covenant?.frequency ?? "quarterly"}>
+            <option value="quarterly">Quarterly</option>
+            <option value="monthly">Monthly</option>
+            <option value="semi_annual">Half-yearly</option>
+            <option value="annual">Annually</option>
+          </select>
+        </Field>
+        <Field label="First test date" htmlFor="c-first" hint="A quarter or month end.">
+          <Input id="c-first" name="first_test_date" type="date" defaultValue={covenant?.firstTestDate ?? ""} required />
+        </Field>
+        <Field label="Clause" htmlFor="c-clause">
+          <Input id="c-clause" name="clause_reference" defaultValue={covenant?.clauseReference ?? ""} maxLength={120} placeholder="e.g. Clause 22.2(a)" />
+        </Field>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="Step-downs" htmlFor="c-steps" hint='One per line: the date the new threshold applies from, then the threshold. Example: "2027-06-30, 3.0".'>
+          <textarea
+            id="c-steps"
+            name="step_downs"
+            rows={3}
+            className={textareaCls}
+            defaultValue={(covenant?.stepDowns ?? []).map((s) => `${s.effectiveFrom}, ${s.threshold}`).join("\n")}
+          />
+        </Field>
+        <Field label="Definition in the agreement" htmlFor="c-definition" hint="Copy the agreement's wording. Shown next to every result and on the certificate.">
+          <textarea id="c-definition" name="definition" rows={3} maxLength={4000} className={textareaCls} defaultValue={covenant?.definition ?? ""} />
+        </Field>
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <Field label="Watch buffer (%)" htmlFor="c-buffer" hint={`Blank uses the workspace default (${defaultBuffer}%).`}>
+          <Input id="c-buffer" name="watch_buffer_pct" inputMode="decimal" defaultValue={covenant?.watchBufferPct ?? ""} placeholder={String(defaultBuffer)} />
+        </Field>
+        <div className="space-y-1.5">
+          <span className="block text-sm font-medium">Equity cure</span>
+          <label className="flex h-9 items-center gap-2 text-sm">
+            <input type="checkbox" name="equity_cure_allowed" checked={cure} onChange={(e) => setCure(e.target.checked)} className="size-4 accent-[var(--primary)]" disabled={!def.cureTarget} />
+            {def.cureTarget ? "The agreement allows equity cures" : "Not applicable to this covenant"}
+          </label>
+        </div>
+        {cure && def.cureTarget && (
+          <Field label="Cures allowed over the life of the facility" htmlFor="c-maxcures">
+            <Input id="c-maxcures" name="max_cures" type="number" min={1} max={10} defaultValue={covenant?.maxCures || 2} />
+          </Field>
+        )}
+      </div>
+      {covenant && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="hidden" name="active" value={covenant.active ? "on" : "off"} />
+          <input
+            type="checkbox"
+            defaultChecked={covenant.active}
+            onChange={(e) => {
+              const hidden = e.currentTarget.previousElementSibling as HTMLInputElement
+              hidden.value = e.currentTarget.checked ? "on" : "off"
+            }}
+            className="size-4"
+          />
+          Active (untick to stop testing without deleting the history)
+        </label>
+      )}
+      <Submit pending={pending} label={covenant ? "Save covenant" : "Add covenant"} />
+      <FormResult state={state} />
+    </form>
+  )
+}
+
+export function CureForm({ covenantId, testDates, cureAllowed }: { covenantId: string; testDates: string[]; cureAllowed: boolean }) {
+  const [state, action, pending] = useActionState(saveCureAction, undefined)
+  const [kind, setKind] = useState(cureAllowed ? "equity_cure" : "waiver")
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="covenant_id" value={covenantId} />
+      <div className="grid gap-3 md:grid-cols-4">
+        <Field label="Test date" htmlFor={`k-date-${covenantId}`}>
+          <select id={`k-date-${covenantId}`} name="test_date" className={selectCls} required defaultValue={testDates[testDates.length - 1]}>
+            {testDates.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Record" htmlFor={`k-kind-${covenantId}`}>
+          <select id={`k-kind-${covenantId}`} name="kind" className={selectCls} value={kind} onChange={(e) => setKind(e.target.value)}>
+            {cureAllowed && <option value="equity_cure">Equity cure</option>}
+            <option value="waiver">Waiver of a breach</option>
+            <option value="threshold_reset">Threshold reset for this test</option>
+          </select>
+        </Field>
+        {kind === "equity_cure" && (
+          <Field label="Amount injected ($)" htmlFor={`k-amt-${covenantId}`}>
+            <Input id={`k-amt-${covenantId}`} name="amount" inputMode="decimal" required />
+          </Field>
+        )}
+        {kind === "threshold_reset" && (
+          <Field label="Reset threshold" htmlFor={`k-reset-${covenantId}`}>
+            <Input id={`k-reset-${covenantId}`} name="reset_threshold" inputMode="decimal" required />
+          </Field>
+        )}
+        <Field label="Reference" htmlFor={`k-ref-${covenantId}`} hint={kind === "equity_cure" ? "Optional, e.g. cure notice." : "Waiver letter or amendment."}>
+          <Input id={`k-ref-${covenantId}`} name="reference" maxLength={200} required={kind !== "equity_cure"} />
+        </Field>
+      </div>
+      <Field label="Note" htmlFor={`k-note-${covenantId}`}>
+        <Input id={`k-note-${covenantId}`} name="note" maxLength={1000} />
+      </Field>
+      <Submit pending={pending} label="Record" />
+      <FormResult state={state} />
+    </form>
+  )
+}

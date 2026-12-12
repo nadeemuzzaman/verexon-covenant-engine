@@ -1,260 +1,188 @@
-<h1 align="center">Admin Dashboard Template with Next.js &amp; Shadcn UI</h1>
+# Verexon Covenant Engine
 
-<div align="center">Free, open source admin dashboard starter built with Next.js 16, shadcn/ui, Tailwind CSS, and TypeScript</div>
+Covenant compliance monitoring for borrowers and lenders. A finance team records each facility and its covenants, enters or uploads period financials, and the engine tests every covenant at every test date: the ratio, the threshold in force, headroom, the cushion in plain money, and whether a breach is projected. It then prepares a compliance certificate that moves through draft, reviewed and approved. Built and operated by Verexon Consultancy as part of the Verexon platform, alongside the CFO Suite.
 
-<div align="center">
-  <a href="https://dub.sh/shadcn-dashboard"><strong>View Demo</strong></a>
-</div>
+All amounts are in US dollars.
 
-<br />
+## What it does
 
-<div align="center">
-  <img src="/public/shadcn-dashboard.png" alt="Shadcn Dashboard Cover" style="max-width: 100%; border-radius: 8px;" />
-</div>
+| Area | What the user gets |
+|---|---|
+| Overview | KPI tiles (in breach, on watch, next test, lowest headroom), a ranked "what needs attention" briefing, headroom chart, exposure by status |
+| Facilities | Facility register, covenants per facility, full calculation breakdown per test, trend against threshold, test history, cures and waivers |
+| Financial inputs | Grid of periods per borrower, manual entry, Excel/CSV upload, import from CFO Suite, data checks with a review step |
+| Test calendar | Every past, current and upcoming test date, with filters (breach, watch, projected) |
+| Certificates | Prepare a compliance certificate from actuals, review, approve or withdraw; printable, with signature block, disclaimer and an inputs fingerprint |
+| Borrowers | Borrower register (one borrower in borrower mode, a portfolio in lender mode) |
+| Activity | Audit log of every change, by person and time |
+| Settings | Account, Workspace, Covenant Engine (app), Platform, Shortcuts, Status |
+| Help | Metric library with formulas, status meanings, how-to steps, disclaimer |
+| Admin | Client list and access status (platform admins only) |
 
-<br />
+### One engine, two perspectives
+A workspace is set to **borrower** (monitoring its own facilities) or **lender** (monitoring a portfolio of borrowers). The calculation is identical; navigation, wording and the briefing adapt. The setting is under Settings > Workspace.
 
-<p align="center">
-  <a href="https://github.com/Kiranism/next-shadcn-dashboard-starter/stargazers"><img src="https://img.shields.io/github/stars/Kiranism/next-shadcn-dashboard-starter?style=social" alt="GitHub stars" /></a>
-  <a href="https://github.com/Kiranism/next-shadcn-dashboard-starter/network/members"><img src="https://img.shields.io/github/forks/Kiranism/next-shadcn-dashboard-starter?style=social" alt="Forks" /></a>
-  <a href="https://github.com/Kiranism/next-shadcn-dashboard-starter/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Kiranism/next-shadcn-dashboard-starter" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/Next.js-16-black" alt="Next.js" />
-  <a href="https://go.clerk.com/ILdYhn7"><img src="https://img.shields.io/badge/Sponsored_by-Clerk-6C47FF?style=flat-square&logo=clerk" alt="Sponsored by Clerk" /></a>
-</p>
+## Architecture
 
-## Overview
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 16 (App Router, `proxy.ts`), React 19, TypeScript |
+| UI | Tailwind CSS v4, shadcn/ui on Base UI, Recharts, Inter and Source Serif 4; dark theme by default per the Verexon design spec |
+| Auth and data | Supabase (Auth + Postgres) via `@supabase/ssr` |
+| Spreadsheets | ExcelJS for the upload parser and the downloadable template |
+| Tests | Vitest (calculation engine and parser) |
+| Hosting | Vercel (moving to Nadeem's own domain later) |
 
-A free, open source (MIT) admin dashboard starter built with Next.js 16, shadcn/ui on Base UI primitives, TypeScript, and Tailwind CSS v4.
-
-Every feature is a working, production-ready implementation, not static demo UI. Tables search, filter, sort, and paginate for real. Forms validate and mutate with cache invalidation.
-Auth, organizations, and billing function end-to-end.
-
-Clone it, strip what you don't need with the built-in cleanup script, and start building on patterns you'd write yourself. It works well as a base for SaaS apps, internal tools, and admin panels.
-
-### Why This Template
-
-Most dashboard templates are static demo boilerplates: screens that look finished but need rebuilding the moment you wire in real data. This starter takes the opposite approach:
-
-- **Everything actually works.** Data tables run end-to-end: server prefetch, client-side React Query cache, and URL-synced search, filtering, sorting, and pagination via nuqs. Forms are built from reusable, composable fields with Zod validation, including advanced patterns like multi-step and dialog/sheet forms, with real create/update mutations and cache invalidation on success.
-- **Industry-standard implementations.** The data layer follows the official TanStack Query SSR pattern (server prefetch + `HydrationBoundary` + `useSuspenseQuery`), typed end to end, organized in a feature-based structure with a clean API layer per feature. These are patterns you copy into production code as-is, not mockups you rebuild from scratch.
-- **Minimal by design.** Deliberately lean, with no bloated boilerplate, so you spend your time tweaking it to your use case, not deleting someone else's code. The built-in [cleanup script](#cleanup-script-start-minimal-in-60-seconds) strips any feature you don't need in under a minute.
-
-### Tech Stack
-
-- Framework - [Next.js 16](https://nextjs.org/16)
-- Language - [TypeScript](https://www.typescriptlang.org)
-- Auth - [Clerk](https://go.clerk.com/ILdYhn7)
-- Error tracking - [Sentry](https://sentry.io/for/nextjs/?utm_source=github&utm_medium=paid-community&utm_campaign=general-fy26q2-nextjs&utm_content=github-banner-project-tryfree)
-- Styling - [Tailwind CSS v4](https://tailwindcss.com)
-- Components - [shadcn/ui](https://ui.shadcn.com) on [Base UI](https://base-ui.com) primitives
-- Charts - [Recharts](https://recharts.org) • [Evil Charts](https://evilcharts.com/)
-- Schema validation - [Zod](https://zod.dev)
-- Data fetching - [TanStack React Query](https://tanstack.com/query)
-- State management - [Zustand](https://zustand-demo.pmnd.rs)
-- Search param state - [Nuqs](https://nuqs.47ng.com/)
-- Tables - [TanStack Data Tables](https://ui.shadcn.com/docs/components/data-table) • [Dice Table](https://diceui.com/docs/components/data-table)
-- Forms - [TanStack Form](https://tanstack.com/form) + [Zod](https://zod.dev)
-- Command+K interface - [kbar](https://kbar.vercel.app/)
-- Linter / Formatter - [OxLint](https://oxc.rs/docs/guide/usage/linter) • [Oxfmt](https://oxc.rs/docs/guide/usage/formatter)
-- Pre-commit hooks - [Husky](https://typicode.github.io/husky/)
-- Themes - [tweakcn](https://tweakcn.com/)
-
-_Looking for a TanStack Start version? Here's the [repo](https://git.new/tanstack-start-dashboard)._
-
-## Features
-
-- Pre-built dashboard layout with sidebar, header, and content area
-- Analytics overview page with cards and charts
-- Data tables with React Query prefetch, client-side cache, search, filter, and pagination
-- Authentication and user management through Clerk
-- Multi-tenant workspaces using Clerk Organizations (create, switch, manage teams)
-- Billing and subscriptions via Clerk Billing for B2B, with plan management and feature gating
-- Client-side RBAC navigation that filters menu items by organization, permissions, and roles
-- Infobar component for tips, status messages, or contextual notes on any page
-- shadcn/ui components on Base UI primitives, styled with Tailwind CSS
-- Six-plus themes with a theme switcher
-- Feature-based folder structure
-- A starting point for SaaS dashboards, internal tools, and client admin panels
-
-## Use Cases
-
-A few things you can build with it:
-
-- SaaS admin dashboards
-- Internal tools and operations panels
-- Analytics dashboards
-- Client project admin panels
-- A boilerplate for new Next.js shadcn projects
-
-## Pages
-
-| Page                                                                                                                                                                  | Notes                                                                                                                                                                                |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Signup / Signin](https://go.clerk.com/ILdYhn7)                                                                                                                       | Auth handled by Clerk, with passwordless sign-in, social logins, and enterprise SSO. |
-| [Dashboard Overview](https://shadcn-dashboard.kiranism.dev/dashboard)                                                                                                 | Cards and Recharts graphs. Parallel routes give each section its own loading and error state.                                                                                       |
-| [Product List (Table)](https://shadcn-dashboard.kiranism.dev/dashboard/product)                                                                                       | TanStack Table plus React Query (server prefetch, client cache) with nuqs URL state for search, filter, and pagination. `shallow: true` keeps interactions on the client.           |
-| [Create Product Form](https://shadcn-dashboard.kiranism.dev/dashboard/product/new)                                                                                    | TanStack Form and Zod with `useMutation` for create and update. Cache is invalidated on success.                                                                                    |
-| [Users (Table)](https://shadcn-dashboard.kiranism.dev/dashboard/users)                                                                                                | Same setup as Products: React Query with nuqs, server prefetch, and client-side pagination and filtering.                                                                           |
-| [React Query Demo](https://shadcn-dashboard.kiranism.dev/dashboard/react-query)                                                                                       | A Pokemon API example showing the server prefetch, `HydrationBoundary`, and `useSuspenseQuery` pattern with client-side cache. |
-| [Profile](https://shadcn-dashboard.kiranism.dev/dashboard/profile)                                                                                                   | Clerk's account management UI for profile and security settings. |
-| [Kanban Board](https://shadcn-dashboard.kiranism.dev/dashboard/kanban)                                                                                                | Drag-and-drop task board built with dnd-kit and Zustand. Column sorting, priority badges, assignees, and due dates. |
-| [Chat](https://shadcn-dashboard.kiranism.dev/dashboard/chat)                                                                                                          | Messaging UI with a conversation list, message bubbles, quick replies, attachments, and an auto-reply demo. Multi-panel layout that works on mobile. |
-| [AI Chat](https://shadcn-dashboard.kiranism.dev/dashboard/ai-chat)                                                                                                    | Scripted AI chat that streams a predefined conversation through the real `useChat` lifecycle — no model, API route, or key. Built with the shadcn chat components (MessageScroller, Bubble, Marker). |
-| [Notifications](https://shadcn-dashboard.kiranism.dev/dashboard/notifications)                                                                                        | Notification center with a header badge, popover preview, and a full page with All / Unread / Read tabs. Includes mark-as-read and mark-all-as-read. |
-| [Workspaces](https://shadcn-dashboard.kiranism.dev/dashboard/workspaces)                                                                                              | Organization management using Clerk's `<OrganizationList />`. View, create, and switch between organizations. |
-| [Team Management](https://shadcn-dashboard.kiranism.dev/dashboard/workspaces/team)                                                                                    | Team management using Clerk's `<OrganizationProfile />`. Manage members, roles, permissions, security, and org details. Needs an active organization. |
-| [Billing & Plans](https://shadcn-dashboard.kiranism.dev/dashboard/billing)                                                                                            | Billing page using Clerk's `<PricingTable />`. View plans, subscribe, and manage subscriptions. Needs an active organization. |
-| [Exclusive Page](https://shadcn-dashboard.kiranism.dev/dashboard/exclusive)                                                                                           | Plan-based access control with Clerk's `<Show>`. Only available to organizations on the Pro plan, with a fallback UI for everyone else. |
-| [Not Found](https://shadcn-dashboard.kiranism.dev/dashboard/notfound)                                                                                                 | A root-level not-found page.                                                                                                                                                        |
-| [Global Error](https://sentry.io/for/nextjs/?utm_source=github&utm_medium=paid-community&utm_campaign=general-fy26q2-nextjs&utm_content=github-banner-project-tryfree) | A shared error page wired to Sentry for logging, reports, and session replay. |
-
-## Folder Structure
-
-```plaintext
-src/
-├── app/                           # Next.js App Router directory
-│   ├── auth/                      # Auth pages (sign-in, sign-up)
-│   ├── dashboard/                 # Dashboard route group
-│   │   ├── overview/              # Analytics with parallel routes
-│   │   ├── product/               # Product CRUD pages (React Query)
-│   │   ├── users/                 # Users table (React Query + nuqs)
-│   │   ├── react-query/           # React Query demo page
-│   │   ├── kanban/                # Task board page
-│   │   ├── chat/                  # Messaging page
-│   │   ├── ai-chat/               # AI chat streaming demo
-│   │   ├── notifications/         # Notifications page
-│   │   ├── workspaces/            # Org management & teams
-│   │   ├── billing/               # Billing & plans
-│   │   ├── profile/               # User profile
-│   │   └── exclusive/             # Plan-gated page
-│   └── api/                       # API routes
-│
-├── components/                    # Shared components
-│   ├── ui/                        # UI primitives (buttons, inputs, dialogs, etc.)
-│   ├── layout/                    # Layout components (header, sidebar, etc.)
-│   ├── themes/                    # Theme system (selector, mode toggle, config)
-│   └── kbar/                      # Command+K interface
-│
-├── features/                      # Feature-based modules
-│   ├── overview/                  # Dashboard analytics (charts, cards)
-│   ├── products/                  # Product listing, form, tables (React Query)
-│   ├── users/                     # User management table (React Query)
-│   ├── react-query-demo/          # React Query demo (Pokemon API)
-│   ├── kanban/                    # Drag-drop task board
-│   ├── chat/                      # Messaging (conversations, bubbles, composer)
-│   ├── ai-chat/                   # Scripted useChat streaming demo (shadcn chat UI)
-│   ├── notifications/             # Notification center & store
-│   ├── auth/                      # Auth components
-│   └── profile/                   # Profile form schemas
-│
-├── lib/                           # Core utilities (query-client, searchparams, etc.)
-├── hooks/                         # Custom hooks
-├── config/                        # Navigation, infobar, data table config
-├── constants/                     # Mock data
-├── styles/                        # Global CSS & theme files
-│   └── themes/                    # Individual theme CSS files
-└── types/                         # TypeScript types
-```
-
-## Getting Started
-
-> [!NOTE]
-> This starter uses Next.js 16 (App Router) with React 19 and shadcn/ui. To run it locally:
-
-Clone the repo:
+Code map:
 
 ```
-git clone https://github.com/Kiranism/next-shadcn-dashboard-starter.git
+src/lib/covenants/   engine, metrics, periods, data checks, parser, formatting (pure, unit tested)
+src/lib/             workspace context, data loading, certificates, sample data, branding
+src/app/(auth)/      sign-up, confirm, sign-in, forgot and reset password
+src/app/(dashboard)/ all signed-in pages and server actions (actions.ts)
+src/app/api/template the Excel input template
+supabase/migrations/ cov_0001_covenant_engine.sql
 ```
 
-- `bun install`
-- Copy the example env file: `cp env.example.txt .env.local`
-- Fill in the required variables in `.env.local`
-- `bun run dev`
+### Shared Supabase project and tenancy
+Covenant Engine uses the CFO Suite's Supabase project, with its own tables prefixed `cov_`. Sign-up, profiles, workspaces (clients), memberships and platform settings are shared with the CFO Suite (`cfo_profiles`, `cfo_clients`, `cfo_memberships`, `cfo_settings`), so one Verexon login works across products. **This shared-database choice is provisional and pending Nadeem's review.**
 
-##### Environment variables
+### Security model (no service-role key)
+This app holds no Supabase service-role key. Every table has row-level security; signed-in users only reach rows where `client_id = cov_current_client()`. Platform and workflow operations run through `SECURITY DEFINER` database functions that check the caller's role: `cov_context`, `cov_update_workspace`, `cov_update_profile`, `cov_update_platform`, `cov_update_app_settings`, `cov_admin_clients`, `cov_admin_set_status`, `cov_cfo_periods`, `cov_certificate_transition`, `cov_workspace_people`. Certificates can only be inserted as drafts by their preparer; status changes go only through `cov_certificate_transition`. A suspended user loses access at once. This differs from the platform note that platform tables are written only with the service role; it was done on purpose so that no secret key lives in this app.
 
-See `env.example.txt` for the variables you need. They cover authentication and error tracking.
+Every insert, update and delete on `cov_` tables is written to `cov_activity` by a database trigger.
 
-##### Clerk setup
+## Covenant calculation logic
 
-For setting up Clerk auth (including organizations, workspaces, and teams), see [clerk_setup.md](./docs/clerk_setup.md).
+### Metrics
 
-The app should now be running at http://localhost:3000.
+| Metric | Formula | Test |
+|---|---|---|
+| Net leverage | (Total debt - Cash) / LTM adjusted EBITDA | Maximum |
+| Total leverage | Total debt / LTM adjusted EBITDA | Maximum |
+| Interest cover | LTM adjusted EBITDA / LTM interest expense | Minimum |
+| Debt service cover (DSCR) | (LTM adjusted EBITDA - LTM cash taxes - LTM capex) / (LTM interest + LTM scheduled principal) | Minimum |
+| Fixed charge cover (FCCR) | As DSCR, with LTM lease payments added to fixed charges | Minimum |
+| Current ratio | Current assets / Current liabilities at the test date | Minimum |
+| Minimum liquidity | Cash at the test date | Minimum |
+| Minimum net worth | Total equity at the test date | Minimum |
+| Minimum tangible net worth | Total equity - intangibles and goodwill, at the test date | Minimum |
+| Maximum capex | LTM capital expenditure | Maximum |
+| Gearing | Total debt / Total equity at the test date | Maximum |
+| Minimum revenue | LTM revenue | Minimum |
+| Minimum EBITDA | LTM adjusted EBITDA | Minimum |
 
-> [!WARNING]
-> After cloning or forking, be careful when pulling the latest changes. Updates can cause merge conflicts.
+Adjusted EBITDA = reported EBITDA + permitted adjustments (add-backs). A blank add-back counts as zero; every other blank stays blank.
 
----
+### Periods and LTM
+- Each period has an end date and a length in months. Mixed lengths are allowed.
+- For a test date, the engine selects periods that together cover exactly the twelve months ending on that date, with no month counted twice. If the twelve months cannot be covered exactly, the metric is **not available**; it is never estimated.
+- Balance-sheet items are taken from the period ending on the test date.
+- **Blank is not zero.** A missing required figure makes the test not available and is listed as an input check.
 
-## Cleanup Script: Start Minimal in 60 Seconds
+### Thresholds, step-downs and timing
+- Each covenant has an operator (at most / at least), a threshold, optional step-downs (dated threshold changes) and a frequency (monthly, quarterly, half-yearly, annually) from a first test date.
+- The threshold in force at a test date is the latest step-down on or before it.
+- Watch buffer: a passing test moves to **watch** when headroom is below the buffer (default 15%, set at app, workspace or covenant level; the most specific wins).
 
-Most starters make you hand-delete demo pages and rip out dependencies. This one ships with a cleanup script that removes the optional features you don't need (folders, files, dependencies, docs, and env entries), leaving a minimal base to build on. Run `--list` to see what's removable:
+### Headroom and cushion
+- Headroom % = distance between the actual value and the threshold, as a share of the threshold.
+- Cushion = how far the underlying driver (EBITDA, cash flow available, current assets, equity or cash) can fall before a breach, in dollars and as a share of its current level.
 
-```bash
-bun run cleanup --interactive    # interactive mode
-bun run cleanup --list           # see available features
-bun run cleanup --dry-run chat   # preview before removing
-bun run cleanup kanban chat      # remove specific features
+### Edge cases (decided, not guessed)
+- Leverage with zero or negative EBITDA: forced **breach** (the ratio has no meaning).
+- Gearing with zero or negative equity: forced **breach**.
+- Cover ratios with no interest or debt service, or a current ratio with no current liabilities: forced **pass**, with a note.
+
+### Cures, waivers and resets
+- **Equity cure**: an amount applied to EBITDA, cash, equity or current assets as the metric defines; limited by the covenant's maximum number of cures.
+- **Waiver**: the test is marked **waived**; the value is still shown.
+- **Threshold reset**: an amended threshold for that test date.
+
+### Statuses
+
+| Status | Meaning |
+|---|---|
+| Pass | Inside the threshold with headroom above the watch buffer |
+| Watch | Inside the threshold, headroom below the buffer |
+| Breach | Outside the threshold, or a forced breach |
+| Cured | A breach cured by an equity cure |
+| Waived | A breach waived by the lender |
+| Not available | Inputs missing or the twelve months cannot be covered |
+| Upcoming | Test date in the future with no actuals yet |
+
+Projected periods (flagged as projections) produce projected results that feed the briefing ("projected to breach at ...") but are never used in a certificate.
+
+## Data flow
+
+```
+Manual entry --+
+Excel / CSV ---+--> cov_financials --> data checks --> review --> engine --> tests, briefing, charts
+CFO Suite -----+                                                       \--> certificate (actuals only)
 ```
 
-Run `bun run cleanup --help` for all options (with npm, pass flags after `--`: `npm run cleanup -- --list`). The replacement files it writes live in `scripts/cleanup-templates/` as real, typechecked code. When you're done, delete `scripts/cleanup.js`, `scripts/cleanup-templates/`, and the `cleanup` entry in `package.json`.
+### Inputs
+Per period: revenue, EBITDA, permitted adjustments, interest expense, scheduled principal, lease payments, cash taxes paid, capex (flows); cash, total debt, current assets, current liabilities, total equity, intangibles (balances).
 
-## FAQ
+**Upload** (Excel or CSV; template at Financial inputs > Download template): one column per period; rows for "Period end", "Months in period", "Projection" (yes/no) and "Units" (units, thousands, millions); one row per field. Row labels are matched against common aliases. Unrecognised rows are reported; duplicate rows and unreadable cells block the upload with cell references; periods that already exist are replaced only when "Replace existing periods" is ticked.
 
-**Is it production ready?**
-Yes. Every feature is a complete, working implementation: authentication, CRUD flows, table search/filter/sort/pagination, and form validation with mutations all function end-to-end. It's a starting point for real applications, not a visual mockup.
+**CFO Suite import** reads the client's figures from the CFO Suite view `cfo_covenant_inputs` (through `cov_cfo_periods`). It flags, and never silently corrects: no cash-flow statement (capex and principal left blank), year-to-date basis not confirmed, a balance sheet that does not balance, and tax being a charge rather than cash paid.
 
-**How is this different from other dashboard templates?**
-Most dashboard templates are static demo boilerplates: screens that look finished but need rebuilding once you wire in real data. Here the tables, forms, auth, organizations, and billing all work end-to-end, the implementations follow official TanStack and Next.js patterns, and a cleanup script keeps the base minimal so you tweak it to your use case instead of deleting code.
+### Data checks
+Missing required figures; negative outflows; negative cash, debt or revenue; EBITDA above revenue; add-backs above 25% of EBITDA; zero current liabilities; cash above current assets; implausible implied interest rate; a figure moving more than three times period on period; overlapping periods; gaps in the series. When the app setting "require input review" is on, warnings must be reviewed (with a note) before a certificate can be approved.
 
-**Is it free for commercial use?**
-Yes. MIT-licensed and free for both personal and commercial projects: no paid tier, no license keys.
+### Certificates
+Prepared only from actuals and only when every covenant on the facility has a result. The snapshot and a SHA-256 fingerprint of the inputs are stored. Review and approval check the fingerprint again, so a certificate cannot be approved on figures that changed after it was prepared. One live certificate per facility and test date.
 
-**Can I use it without Clerk?**
-Yes. Run `bun run cleanup clerk` to remove Clerk authentication (along with organizations and billing) and wire in your own auth solution.
+## Settings layers
 
-**How do I remove demo pages or features I don't need?**
-Run `bun run cleanup --interactive` and pick what to strip, or `bun run cleanup --list` to see what can be removed.
+| Layer | Who | What |
+|---|---|---|
+| Platform | Platform admin | Platform name, support email, whether new sign-ups need approval (shared with CFO Suite) |
+| App (Covenant Engine) | Platform admin | Default watch buffer, require input review, certificate disclaimer |
+| Workspace (client) | Workspace owner or admin | Company name, display units, fiscal year end, perspective, watch buffer, certificate signatory |
+| Account | Each user | Name |
 
-**Does it support Next.js 16, React 19, and Tailwind CSS v4?**
-Yes. The template is built on Next.js 16 (App Router), React 19, and Tailwind CSS v4, with shadcn/ui on Base UI primitives, and is actively maintained to track new releases.
+Keyboard shortcuts are listed only under Settings > Shortcuts.
 
-**Can I use npm instead of Bun?**
-Yes. Bun is preferred, but npm works too, and the repo even ships both Node.js and Bun Dockerfiles for deployment.
+## Environment variables (names only)
 
-**Does it work with AI coding assistants?**
-Yes. The repo ships AGENTS.md and CLAUDE.md with the project's conventions, plus a bundled Claude Code skill (`.claude/skills/kiranism-shadcn-dashboard`) that teaches agents how to add pages, tables, forms, and navigation the template way. Works with Claude Code, Cursor, and any tool that reads AGENTS.md.
+| Name | Purpose |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase publishable (anon) key |
+| `ALLOWED_EMAILS` | Optional allow-list of emails or domains for sign-up |
 
-**What data fetching pattern does it use?**
-TanStack React Query with the official SSR pattern: `prefetchQuery` on the server, `HydrationBoundary` with `dehydrate` for hydration, and `useSuspenseQuery` on the client, plus nuqs for URL-synced search-param state. Mutations invalidate the cache on success.
-
-**How do I deploy it?**
-Deploy to Vercel out of the box, or use the included Docker setups: a Node.js Dockerfile and a Bun Dockerfile, both using Next.js standalone output mode. See the [deployment guide](./docs/deployment.md).
+No secret keys are used by this app.
 
 ## Deploy
 
-Deploy to Vercel out of the box, or use the included Docker setups: a Node.js Dockerfile and a Bun Dockerfile, both using Next.js standalone output mode. Full guide: [docs/deployment.md](./docs/deployment.md).
+1. Apply `supabase/migrations/cov_0001_covenant_engine.sql` to the Supabase project. It is additive, creates only `cov_` objects and needs the CFO Suite migrations first.
+2. In Supabase Auth, add the app's `/auth/callback`, `/auth/confirm` and `/**` URLs to the redirect allow-list.
+3. Set the environment variables in Vercel and deploy from `main`.
+4. In the CFO Suite Vercel project, set `NEXT_PUBLIC_COVENANT_ENGINE_URL` to this app's URL so the CFO Suite shows its Covenant Engine tile.
 
-### Support
+Local development: `pnpm install`, then `pnpm dev`. Checks: `pnpm test`, `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm build`.
 
-If this template saved you some time, a star is appreciated. You can also [buy me a coffee](https://buymeacoffee.com/kir4n) if you'd like.
+## Pending with Nadeem
 
-[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-yellow?style=flat-square&logo=buymeacoffee)](https://buymeacoffee.com/kir4n)
+| Item | Why it matters |
+|---|---|
+| Confirm the shared Supabase project, or ask for a separate one | Data separation and future scaling |
+| Custom SMTP sender on his domain in Supabase | Without it, confirmation emails come from Supabase's built-in sender, which only reaches project members and is rate-limited |
+| Umbrella product name | Branding across the products |
+| Own domain instead of Vercel | Professional URL and email sender |
+| Repository visibility | The repository is a public fork; he chose not to change it for now |
+| Certificate disclaimer wording | Legal review of the default text (editable in Settings > Covenant Engine) |
+| Older copy on his PC | Whether to sync it or keep it as a backup |
 
-<!--
+## Release notes
 
-SEO keywords:
-
-open source admin dashboard, nextjs admin dashboard, nextjs dashboard template,
-
-shadcn ui dashboard, admin dashboard starter, next.js 16, typescript dashboard,
-
-dashboard ui template, nextjs shadcn admin panel, react admin dashboard,
-
-tailwind css admin dashboard, production ready admin dashboard template,
-
-free react admin dashboard, nextjs 16 dashboard starter, working crud dashboard
-
--->
-
+### v1.0 (December 2026)
+- Rebuilt on the Verexon platform base shared with CFO Suite: sign-up with email confirmation, sign-in, password reset, layered settings, dark theme, product and user name in the header.
+- Covenant calculation engine with 13 metrics, exact LTM selection, step-downs, watch buffer, cures, waivers, resets, forced edge cases, headroom and cushion; 23 unit tests.
+- Excel/CSV upload with template, CFO Suite import, data checks and review.
+- Test calendar, projections and briefing.
+- Compliance certificate workflow with fingerprint check and printable output.
+- Borrower and lender perspectives, audit log, admin, help.
+- Removed the starter template's demo modules.

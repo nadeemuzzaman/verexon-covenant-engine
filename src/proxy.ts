@@ -1,53 +1,58 @@
-import { clerkMiddleware } from '@clerk/nextjs/server';
-import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from "next/server"
+import { createServerClient } from "@supabase/ssr"
+import { authConfig, isEmailAllowed, isPublicPath } from "@/lib/auth/config"
 
-// Set once at module load, not per-request: env vars don't change between
-// requests, and this avoids re-checking on every invocation.
-const hasClerkKeys = Boolean(
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
-);
+// Optimistic gate: refreshes the Supabase session cookie and sends anyone
+// without a valid session to /sign-in (pages) or a 401 (API). The dashboard
+// layout and every API handler re-check the user server-side as well.
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl
+  const isApi = pathname.startsWith("/api/")
+  const cfg = authConfig()
 
-const clerkHandler = hasClerkKeys ? clerkMiddleware() : null;
-
-/**
- * Without Clerk keys configured, clerkMiddleware() throws on every request
- * (by design — Clerk refuses to run unconfigured). Rather than let that
- * surface as a generic "Something went wrong" error on every route, send
- * everything to a clean, static setup-required page that explains what's
- * missing. API routes get a JSON 503 instead of an HTML redirect. The real
- * auth flow resumes automatically the moment NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
- * and CLERK_SECRET_KEY are set — no further code changes needed.
- */
-export default function proxy(req: NextRequest, event: NextFetchEvent) {
-  if (clerkHandler) {
-    return clerkHandler(req, event);
+  if (!cfg.configured) {
+    if (isPublicPath(pathname)) return NextResponse.next()
+    return deny(request, isApi)
   }
 
-  const { pathname } = req.nextUrl;
-
-  if (pathname === '/setup-required') {
-    return NextResponse.next();
-  }
-
-  if (pathname.startsWith('/api/')) {
-    return NextResponse.json(
-      {
-        error: 'Authentication is not configured',
-        message:
-          'Set NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY in the deployment environment.'
+  let response = NextResponse.next({ request })
+  const supabase = createServerClient(cfg.url, cfg.anonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll()
       },
-      { status: 503 }
-    );
+      setAll(cookiesToSet) {
+        for (const { name, value } of cookiesToSet) request.cookies.set(name, value)
+        response = NextResponse.next({ request })
+        for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options)
+      },
+    },
+  })
+
+  const { data } = await supabase.auth.getUser()
+  const user = data.user && isEmailAllowed(data.user.email) ? data.user : null
+
+  if (!user && !isPublicPath(pathname)) return deny(request, isApi)
+
+  if (user && (pathname === "/sign-in" || pathname === "/sign-up" || pathname === "/")) {
+    const url = request.nextUrl.clone()
+    url.pathname = "/dashboard"
+    url.search = ""
+    return NextResponse.redirect(url)
   }
 
-  return NextResponse.redirect(new URL('/setup-required', req.url));
+  return response
+}
+
+function deny(request: NextRequest, isApi: boolean) {
+  if (isApi) return NextResponse.json({ error: "Authentication required." }, { status: 401 })
+  const url = request.nextUrl.clone()
+  const next = request.nextUrl.pathname + request.nextUrl.search
+  url.pathname = "/sign-in"
+  url.search = next && next !== "/" ? `?next=${encodeURIComponent(next)}` : ""
+  return NextResponse.redirect(url)
 }
 
 export const config = {
-  matcher: [
-    // Skip Next.js internals and all static files, unless found in search params
-    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
-    // Always run for API routes
-    '/(api|trpc)(.*)'
-  ]
-};
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+}
