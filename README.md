@@ -193,6 +193,7 @@ Local development: `pnpm install`, then `pnpm dev`. Checks: `pnpm test`, `pnpm e
 - Results that rest on unreviewed inputs, including CFO Suite figures with provenance flags, are marked provisional with the reasons shown.
 - Segregation of duties on certificates: preparer, reviewer and approver must differ in a team workspace; review also checks the inputs fingerprint.
 - Withdrawing an approved certificate and deleting borrowers or facilities are limited to the owner or admin in the database, not only in the app.
+- Database performance: indexes cover every tenant foreign key, and access policies evaluate the workspace once per query (Supabase advisor findings cleared).
 - Fixed a breadcrumb layout fault that caused a page error on detail pages.
 
 ### v1.0 (December 2026)

@@ -87,3 +87,49 @@ end;
 $$;
 revoke all on function public.cov_certificate_transition(uuid, text, text, text) from public, anon;
 grant execute on function public.cov_certificate_transition(uuid, text, text, text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 4. Performance (Supabase advisor findings)
+-- ---------------------------------------------------------------------------
+
+-- Indexes that cover the composite tenant foreign keys. RLS always filters by
+-- client_id, so client_id leads each index.
+create index if not exists cov_facilities_client_borrower_idx on public.cov_facilities (client_id, borrower_id);
+create index if not exists cov_covenants_client_facility_idx on public.cov_covenants (client_id, facility_id);
+create index if not exists cov_financials_client_borrower_idx on public.cov_financials (client_id, borrower_id, period_end);
+create index if not exists cov_cures_client_covenant_idx on public.cov_cures (client_id, covenant_id);
+create index if not exists cov_certificates_client_facility_idx on public.cov_certificates (client_id, facility_id);
+-- Superseded by the indexes above or by existing unique constraints.
+drop index if exists public.cov_facilities_borrower_idx;
+drop index if exists public.cov_covenants_facility_idx;
+drop index if exists public.cov_financials_borrower_idx;
+
+-- Evaluate the caller's workspace once per statement, not once per row.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['cov_workspace_settings', 'cov_borrowers', 'cov_facilities', 'cov_covenants', 'cov_financials', 'cov_cures', 'cov_certificates']
+  loop
+    execute format('drop policy if exists %I on public.%I', t || '_workspace', t);
+    execute format(
+      'create policy %I on public.%I for all to authenticated using (client_id = (select public.cov_current_client())) with check (client_id = (select public.cov_current_client()))',
+      t || '_workspace', t);
+  end loop;
+end $$;
+
+drop policy if exists cov_activity_workspace on public.cov_activity;
+create policy cov_activity_workspace on public.cov_activity for select to authenticated
+  using (client_id = (select public.cov_current_client()));
+
+drop policy if exists cov_certificates_insert_draft on public.cov_certificates;
+create policy cov_certificates_insert_draft on public.cov_certificates as restrictive for insert to authenticated
+  with check (status = 'draft' and reviewed_by is null and approved_by is null and prepared_by = (select auth.uid()));
+
+drop policy if exists cov_borrowers_delete_manager on public.cov_borrowers;
+create policy cov_borrowers_delete_manager on public.cov_borrowers as restrictive for delete to authenticated
+  using (is_sample or (select public.cov_current_role()) in ('owner', 'admin'));
+
+drop policy if exists cov_facilities_delete_manager on public.cov_facilities;
+create policy cov_facilities_delete_manager on public.cov_facilities as restrictive for delete to authenticated
+  using (is_sample or (select public.cov_current_role()) in ('owner', 'admin'));
