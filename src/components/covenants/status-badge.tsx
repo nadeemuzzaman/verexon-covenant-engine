@@ -3,11 +3,27 @@ import { STATUS_TONE } from "@/lib/covenants/format"
 import type { TestStatus } from "@/lib/covenants/types"
 import { cn } from "@/lib/utils"
 
-export function StatusBadge({ status, projected, className }: { status: TestStatus; projected?: boolean; className?: string }) {
+export function StatusBadge({
+  status,
+  projected,
+  provisional,
+  className,
+}: {
+  status: TestStatus
+  projected?: boolean
+  /** Reasons the result is provisional (inputs with unreviewed warnings). */
+  provisional?: string[]
+  className?: string
+}) {
+  const isProvisional = !!provisional?.length && status !== "upcoming" && status !== "not_available"
   return (
-    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium", STATUS_TONE[status], className)}>
+    <span
+      className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium", STATUS_TONE[status], className)}
+      title={isProvisional ? `Provisional: ${provisional!.join(" ")}` : undefined}
+    >
       {STATUS_LABEL[status]}
       {projected && status !== "upcoming" && <span className="font-normal opacity-80">· projected</span>}
+      {isProvisional && <span className="font-normal opacity-80">· provisional</span>}
     </span>
   )
 }

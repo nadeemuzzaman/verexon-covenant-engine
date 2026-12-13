@@ -78,7 +78,7 @@ export function CertificateWorkflow({ id, status, canApprove, changed }: { id: s
             {pending ? <Loader2Icon className="size-3.5 animate-spin" /> : <CheckCheckIcon className="size-3.5" />} Approve
           </Button>
         )}
-        {(status === "reviewed" || status === "approved") && (
+        {(status === "reviewed" || (status === "approved" && canApprove)) && (
           <Button
             type="button"
             variant="outline"

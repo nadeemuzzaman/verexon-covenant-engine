@@ -85,7 +85,7 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
                         <TableCell className="text-right tabular-nums">{fmtMetric(v.covenant.metric, r.threshold, money.fmtCurrencyCompact)}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmtMetric(v.covenant.metric, r.value, money.fmtCurrencyCompact)}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmtPct(r.headroomPct)}</TableCell>
-                        <TableCell className="pr-6"><StatusBadge status={r.status} projected={r.projected} /></TableCell>
+                        <TableCell className="pr-6"><StatusBadge status={r.status} projected={r.projected} provisional={r.provisional} /></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

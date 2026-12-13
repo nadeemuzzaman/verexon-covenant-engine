@@ -98,7 +98,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                     {!v.covenant.active && " · Inactive"}
                   </CardDescription>
                 </div>
-                {c && <StatusBadge status={c.status} projected={c.projected} className="text-sm" />}
+                {c && <StatusBadge status={c.status} projected={c.projected} provisional={c.provisional} className="text-sm" />}
               </div>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -138,6 +138,17 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                           ))}
                         </tbody>
                       </table>
+                    )}
+                    {shown.provisional && shown.provisional.length > 0 && (
+                      <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
+                        <p className="font-medium text-foreground">Provisional until the inputs are reviewed</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
+                          {shown.provisional.map((n, i) => (
+                            <li key={i}>{n}</li>
+                          ))}
+                        </ul>
+                        <Link href="/financials" className="mt-1 inline-block text-foreground underline underline-offset-2">Review inputs</Link>
+                      </div>
                     )}
                     {shown.notes.length > 0 && (
                       <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
@@ -186,7 +197,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                             <TableCell className="text-right tabular-nums">{fmtMetric(v.covenant.metric, r.threshold, money.fmtCurrencyCompact)}</TableCell>
                             <TableCell className="text-right tabular-nums">{fmtMetric(v.covenant.metric, r.value, money.fmtCurrencyCompact)}</TableCell>
                             <TableCell className="text-right tabular-nums">{fmtPct(r.headroomPct)}</TableCell>
-                            <TableCell><StatusBadge status={r.status} projected={r.projected} /></TableCell>
+                            <TableCell><StatusBadge status={r.status} projected={r.projected} provisional={r.provisional} /></TableCell>
                             <TableCell className="max-w-sm truncate pr-3 text-xs text-muted-foreground" title={r.notes.join(" ")}>{r.notes[0] ?? ""}</TableCell>
                           </TableRow>
                         ))}
