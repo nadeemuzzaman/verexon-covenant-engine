@@ -91,7 +91,7 @@ export default async function FacilitiesPage() {
                           </Link>
                           <span className="flex shrink-0 items-center gap-2">
                             <span className="tabular-nums">{v.current ? fmtMetric(v.covenant.metric, v.current.value, money.fmtCurrencyCompact) : ""}</span>
-                            {v.current ? <StatusBadge status={v.current.status} /> : <span className="text-xs text-muted-foreground">{v.covenant.active ? "Not tested yet" : "Inactive"}</span>}
+                            {v.current ? <StatusBadge status={v.current.status} provisional={v.current.provisional} /> : <span className="text-xs text-muted-foreground">{v.covenant.active ? "Not tested yet" : "Inactive"}</span>}
                           </span>
                         </li>
                       ))}

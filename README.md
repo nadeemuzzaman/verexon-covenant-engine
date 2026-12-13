@@ -41,7 +41,7 @@ src/lib/             workspace context, data loading, certificates, sample data,
 src/app/(auth)/      sign-up, confirm, sign-in, forgot and reset password
 src/app/(dashboard)/ all signed-in pages and server actions (actions.ts)
 src/app/api/template the Excel input template
-supabase/migrations/ cov_0001_covenant_engine.sql
+supabase/migrations/ cov_0001_covenant_engine.sql, cov_0002_controls_hardening.sql
 ```
 
 ### Shared Supabase project and tenancy
@@ -51,6 +51,15 @@ Covenant Engine uses the CFO Suite's Supabase project, with its own tables prefi
 This app holds no Supabase service-role key. Every table has row-level security; signed-in users only reach rows where `client_id = cov_current_client()`. Platform and workflow operations run through `SECURITY DEFINER` database functions that check the caller's role: `cov_context`, `cov_update_workspace`, `cov_update_profile`, `cov_update_platform`, `cov_update_app_settings`, `cov_admin_clients`, `cov_admin_set_status`, `cov_cfo_periods`, `cov_certificate_transition`, `cov_workspace_people`. Certificates can only be inserted as drafts by their preparer; status changes go only through `cov_certificate_transition`. A suspended user loses access at once. This differs from the platform note that platform tables are written only with the service role; it was done on purpose so that no secret key lives in this app.
 
 Every insert, update and delete on `cov_` tables is written to `cov_activity` by a database trigger.
+
+### Controls enforced in the database
+| Control | Rule |
+|---|---|
+| Deleting a borrower or facility | Owner or admin only (sample data excepted) |
+| Reviewing a certificate | Not by its preparer when the workspace has more than one member; inputs fingerprint must still match |
+| Approving a certificate | Owner or admin only; not by its reviewer when the workspace has more than one member; fingerprint must still match |
+| Withdrawing an approved certificate | Owner or admin only |
+| Changing a certificate's status | Only through `cov_certificate_transition`; direct updates are refused |
 
 ## Covenant calculation logic
 
@@ -126,7 +135,9 @@ Per period: revenue, EBITDA, permitted adjustments, interest expense, scheduled 
 
 **Upload** (Excel or CSV; template at Financial inputs > Download template): one column per period; rows for "Period end", "Months in period", "Projection" (yes/no) and "Units" (units, thousands, millions); one row per field. Row labels are matched against common aliases. Unrecognised rows are reported; duplicate rows and unreadable cells block the upload with cell references; periods that already exist are replaced only when "Replace existing periods" is ticked.
 
-**CFO Suite import** reads the client's figures from the CFO Suite view `cfo_covenant_inputs` (through `cov_cfo_periods`). It flags, and never silently corrects: no cash-flow statement (capex and principal left blank), year-to-date basis not confirmed, a balance sheet that does not balance, and tax being a charge rather than cash paid.
+**CFO Suite import** reads the client's figures from the CFO Suite view `cfo_covenant_inputs`. The view is closed to browser roles; this app reads it only through `cov_cfo_periods()`, a `SECURITY DEFINER` function granted to signed-in users that returns rows for the caller's own workspace only. It flags, and never silently corrects: no cash-flow statement (capex and principal left blank), year-to-date basis not confirmed, a balance sheet that does not balance, and tax being a charge rather than cash paid.
+
+**Provisional results.** Any test result that rests on an input period with an unreviewed warning (including the CFO Suite flags above) is shown as "provisional", with the reasons listed on the facility page, until someone reviews that period.
 
 ### Data checks
 Missing required figures; negative outflows; negative cash, debt or revenue; EBITDA above revenue; add-backs above 25% of EBITDA; zero current liabilities; cash above current assets; implausible implied interest rate; a figure moving more than three times period on period; overlapping periods; gaps in the series. When the app setting "require input review" is on, warnings must be reviewed (with a note) before a certificate can be approved.
@@ -157,7 +168,7 @@ No secret keys are used by this app.
 
 ## Deploy
 
-1. Apply `supabase/migrations/cov_0001_covenant_engine.sql` to the Supabase project. It is additive, creates only `cov_` objects and needs the CFO Suite migrations first.
+1. Apply `supabase/migrations/cov_0001_covenant_engine.sql`, then `cov_0002_controls_hardening.sql`, to the Supabase project. Both are additive, touch only `cov_` objects and need the CFO Suite migrations first.
 2. In Supabase Auth, add the app's `/auth/callback`, `/auth/confirm` and `/**` URLs to the redirect allow-list.
 3. Set the environment variables in Vercel and deploy from `main`.
 4. In the CFO Suite Vercel project, set `NEXT_PUBLIC_COVENANT_ENGINE_URL` to this app's URL so the CFO Suite shows its Covenant Engine tile.
@@ -177,6 +188,13 @@ Local development: `pnpm install`, then `pnpm dev`. Checks: `pnpm test`, `pnpm e
 | Older copy on his PC | Whether to sync it or keep it as a backup |
 
 ## Release notes
+
+### v1.1 (13 December 2026)
+- Results that rest on unreviewed inputs, including CFO Suite figures with provenance flags, are marked provisional with the reasons shown.
+- Segregation of duties on certificates: preparer, reviewer and approver must differ in a team workspace; review also checks the inputs fingerprint.
+- Withdrawing an approved certificate and deleting borrowers or facilities are limited to the owner or admin in the database, not only in the app.
+- Database performance: indexes cover every tenant foreign key, and access policies evaluate the workspace once per query (Supabase advisor findings cleared).
+- Fixed a breadcrumb layout fault that caused a page error on detail pages.
 
 ### v1.0 (December 2026)
 - Rebuilt on the Verexon platform base shared with CFO Suite: sign-up with email confirmation, sign-in, password reset, layered settings, dark theme, product and user name in the header.

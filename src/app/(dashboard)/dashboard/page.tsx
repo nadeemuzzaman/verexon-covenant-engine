@@ -233,12 +233,12 @@ export default async function DashboardPage() {
                   <TableCell className="text-right tabular-nums">{v.current ? thresholdText(v.covenant.metric, v.current.threshold, money.fmtCurrencyCompact) : thresholdText(v.covenant.metric, v.covenant.threshold, money.fmtCurrencyCompact)}</TableCell>
                   <TableCell className="text-right tabular-nums">{v.current ? fmtMetric(v.covenant.metric, v.current.value, money.fmtCurrencyCompact) : "Not tested"}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmtPct(v.current?.headroomPct ?? null)}</TableCell>
-                  <TableCell>{v.current ? <StatusBadge status={v.current.status} projected={v.current.projected} /> : <span className="text-xs text-muted-foreground">First test {fmtDate(v.covenant.firstTestDate)}</span>}</TableCell>
+                  <TableCell>{v.current ? <StatusBadge status={v.current.status} projected={v.current.projected} provisional={v.current.provisional} /> : <span className="text-xs text-muted-foreground">First test {fmtDate(v.covenant.firstTestDate)}</span>}</TableCell>
                   <TableCell className="tabular-nums text-muted-foreground">{v.current ? fmtDate(v.current.testDate) : ""}</TableCell>
                   <TableCell className="pr-6">
                     <span className="tabular-nums">{fmtDate(v.next.date)}</span>
                     {v.next.result && v.next.result.status !== "upcoming" && (
-                      <span className="ml-2"><StatusBadge status={v.next.result.status} projected={v.next.result.projected} /></span>
+                      <span className="ml-2"><StatusBadge status={v.next.result.status} projected={v.next.result.projected} provisional={v.next.result.provisional} /></span>
                     )}
                   </TableCell>
                 </TableRow>

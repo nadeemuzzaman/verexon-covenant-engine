@@ -542,10 +542,12 @@ export async function transitionCertificateAction(id: string, to: "reviewed" | "
   const { data: cert } = await s.db.from("cov_certificates").select("facility_id, test_date").eq("id", id).maybeSingle()
   if (!cert) return { ok: false, message: "That certificate wasn't found." }
   let hash: string | null = null
-  if (to === "approved") {
+  if (to === "approved" || to === "reviewed") {
+    // The database checks this fingerprint at review and at approval, so a
+    // certificate is never signed off on figures that changed after it was prepared.
     const built = await buildCertificate(String(cert.facility_id), String(cert.test_date))
     if (!built) return { ok: false, message: "The facility behind this certificate no longer exists." }
-    if (built.data.ctx.app.requireInputReview && built.snapshot.openIssues > 0) {
+    if (to === "approved" && built.data.ctx.app.requireInputReview && built.snapshot.openIssues > 0) {
       return { ok: false, message: `${built.snapshot.openIssues} input period${built.snapshot.openIssues === 1 ? " has" : "s have"} points nobody has reviewed. Review them on the Financial inputs page first.` }
     }
     hash = built.fingerprint

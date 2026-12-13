@@ -127,4 +127,6 @@ export type TestResult = {
   /** Input periods used (ids), for traceability. */
   periodIds: string[]
   cureApplied: { kind: CureKind; amount: number | null; reference: string | null } | null
+  /** Set by the data layer: reasons the result rests on inputs with unreviewed warnings. */
+  provisional?: string[]
 }

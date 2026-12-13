@@ -247,6 +247,21 @@ export const getWorkspaceData = cache(async (): Promise<WorkspaceData | null> =>
     }
   }
 
+  // A result that rests on inputs with unreviewed warnings is provisional (for
+  // example CFO Suite figures without a cash flow statement, still year to
+  // date, or from a balance sheet that does not balance). Say why; never hide it.
+  const reviewed = new Set(periods.filter((x) => x.reviewedAt).map((x) => x.id))
+  for (const v of views) {
+    for (const r of v.results) {
+      const reasons = new Set<string>()
+      for (const id of r.periodIds) {
+        if (reviewed.has(id)) continue
+        for (const i of issues.get(id) ?? []) if (i.severity === "warning") reasons.add(i.message)
+      }
+      if (reasons.size) r.provisional = [...reasons]
+    }
+  }
+
   return {
     ctx, today, connected: true, loadError: null, borrowers, facilities, covenants, periods, cures, views, issues,
     hasSample: borrowers.some((x) => x.isSample) || facilities.some((x) => x.isSample),
