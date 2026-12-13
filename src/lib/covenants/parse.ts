@@ -91,6 +91,8 @@ export function parseAmount(cell: Cell): { value: number | null; error: string |
     s = s.slice(1, -1)
   }
   s = s.replace(/^USD\s*/i, "").replace(/\$/g, "").replace(/[\s, ]/g, "")
+  // A figure written both in brackets and with a minus sign is ambiguous: ask.
+  if (negative && /[-−]/.test(s)) return { value: null, error: `"${String(cell).trim()}" has both brackets and a minus sign` }
   if (s.endsWith("-")) {
     negative = !negative
     s = s.slice(0, -1)
