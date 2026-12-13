@@ -79,7 +79,15 @@ export function runTest(
   const forDate = cures.filter((c) => c.covenantId === cov.id && c.testDate === testDate)
   const reset = forDate.find((c) => c.kind === "threshold_reset")
   const waiver = forDate.find((c) => c.kind === "waiver")
-  const equityCure = cov.equityCureAllowed ? forDate.find((c) => c.kind === "equity_cure") : undefined
+  // Equity cures count against the facility's limit in test-date order. A cure
+  // beyond the limit (for example after the covenant was edited down) is shown
+  // but not applied.
+  const priorCures = new Set(
+    cures.filter((c) => c.covenantId === cov.id && c.kind === "equity_cure" && c.testDate < testDate).map((c) => c.testDate),
+  ).size
+  const recordedCure = forDate.find((c) => c.kind === "equity_cure")
+  const overLimit = !!recordedCure && cov.equityCureAllowed && priorCures >= cov.maxCures
+  const equityCure = cov.equityCureAllowed && !overLimit ? recordedCure : undefined
   const threshold = reset?.resetThreshold ?? thresholdAt(cov, testDate)
   const buffer = (cov.watchBufferPct ?? opts.defaultWatchBufferPct) / 100
 
@@ -131,8 +139,10 @@ export function runTest(
     } else {
       notes.push("The recorded equity cure is not enough to restore compliance.")
     }
-  } else if (!outcome.ok && !cov.equityCureAllowed && forDate.some((c) => c.kind === "equity_cure")) {
+  } else if (!outcome.ok && !cov.equityCureAllowed && recordedCure) {
     notes.push("An equity cure is recorded, but this covenant doesn't allow cures, so it was not applied.")
+  } else if (!outcome.ok && overLimit) {
+    notes.push(`An equity cure is recorded, but the ${cov.maxCures} permitted cure${cov.maxCures === 1 ? " was" : "s were"} already used on earlier tests, so it was not applied.`)
   }
 
   if (outcome.reason) notes.unshift(outcome.reason)

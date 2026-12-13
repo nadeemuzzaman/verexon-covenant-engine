@@ -30,7 +30,7 @@ A workspace is set to **borrower** (monitoring its own facilities) or **lender**
 | UI | Tailwind CSS v4, shadcn/ui on Base UI, Recharts, Inter and Source Serif 4; dark theme by default per the Verexon design spec |
 | Auth and data | Supabase (Auth + Postgres) via `@supabase/ssr` |
 | Spreadsheets | ExcelJS for the upload parser and the downloadable template |
-| Tests | Vitest (calculation engine and parser) |
+| Tests | Vitest: 37 tests on the calculation engine, parser and data checks, including bad-data cases |
 | Hosting | Vercel (moving to Nadeem's own domain later) |
 
 Code map:
@@ -104,7 +104,7 @@ Adjusted EBITDA = reported EBITDA + permitted adjustments (add-backs). A blank a
 - Cover ratios with no interest or debt service, or a current ratio with no current liabilities: forced **pass**, with a note.
 
 ### Cures, waivers and resets
-- **Equity cure**: an amount applied to EBITDA, cash, equity or current assets as the metric defines; limited by the covenant's maximum number of cures.
+- **Equity cure**: an amount applied to EBITDA, cash, equity or current assets as the metric defines; limited by the covenant's maximum number of cures, counted in test-date order. A cure beyond the limit is recorded but not applied, and the test says so.
 - **Waiver**: the test is marked **waived**; the value is still shown.
 - **Threshold reset**: an amended threshold for that test date.
 
@@ -195,10 +195,13 @@ Local development: `pnpm install`, then `pnpm dev`. Checks: `pnpm test`, `pnpm e
 - Withdrawing an approved certificate and deleting borrowers or facilities are limited to the owner or admin in the database, not only in the app.
 - Database performance: indexes cover every tenant foreign key, and access policies evaluate the workspace once per query (Supabase advisor findings cleared).
 - Fixed a breadcrumb layout fault that caused a page error on detail pages.
+- Equity cures beyond the facility's permitted number are no longer applied, even if the covenant is edited after the cure was recorded; the test says why.
+- Figures written with both brackets and a minus sign are refused as ambiguous instead of being read as positive.
+- 14 more tests for bad data and edge cases (37 in total).
 
 ### v1.0 (December 2026)
 - Rebuilt on the Verexon platform base shared with CFO Suite: sign-up with email confirmation, sign-in, password reset, layered settings, dark theme, product and user name in the header.
-- Covenant calculation engine with 13 metrics, exact LTM selection, step-downs, watch buffer, cures, waivers, resets, forced edge cases, headroom and cushion; 23 unit tests.
+- Covenant calculation engine with 13 metrics, exact LTM selection, step-downs, watch buffer, cures, waivers, resets, forced edge cases, headroom and cushion; 23 unit tests at release.
 - Excel/CSV upload with template, CFO Suite import, data checks and review.
 - Test calendar, projections and briefing.
 - Compliance certificate workflow with fingerprint check and printable output.
