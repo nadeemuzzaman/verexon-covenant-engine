@@ -71,7 +71,7 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
                 <CardDescription>{days === 0 ? "Today" : days > 0 ? `In ${days} days` : `${-days} days ago`}</CardDescription>
               </CardHeader>
               <CardContent className="overflow-x-auto p-0">
-                <Table className="min-w-[760px] table-fixed">
+                <Table className="min-w-[860px] table-fixed">
                   <TableHeader>
                     <TableRow>
                       {lender && <TableHead className="w-[18%] pl-6">Borrower</TableHead>}
@@ -80,7 +80,7 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
                       <TableHead className="w-[10%] text-right">Threshold</TableHead>
                       <TableHead className="w-[10%] text-right">Result</TableHead>
                       <TableHead className="w-[10%] text-right">Headroom</TableHead>
-                      <TableHead className="w-[200px] pr-6">Status</TableHead>
+                      <TableHead className="w-[260px] pr-6">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
