@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { METRICS } from "@/lib/covenants/metrics"
 import { checkPeriod, requiredFields } from "@/lib/covenants/data-quality"
 import { parseCsv, parseInputSheet, type Cell, type ParsedPeriod } from "@/lib/covenants/parse"
-import { readableDate, toMonthEnd } from "@/lib/covenants/periods"
+import { fieldLabel, readableDate, toMonthEnd } from "@/lib/covenants/periods"
 import { FINANCIAL_FIELDS, type DataIssue, type FinancialField, type FinancialPeriod, type MetricKey } from "@/lib/covenants/types"
 import { NO_SESSION, amount, date, dbMessage, longText, session, text, type ActionResult } from "@/lib/actions-util"
 import { toPeriod, todayIso } from "@/lib/data"
@@ -277,7 +277,7 @@ export async function savePeriodAction(_prev: ActionResult | undefined, fd: Form
   const errors: string[] = []
   for (const f of FINANCIAL_FIELDS) {
     const r = amount(fd, f)
-    if (r.error) errors.push(`${f.replace(/_/g, " ")}: ${r.error}`)
+    if (r.error) errors.push(`${fieldLabel(f)}: ${r.error}`)
     values[f] = r.value
   }
   if (errors.length) return { ok: false, message: "Some figures aren't numbers. Nothing was saved.", details: errors }
