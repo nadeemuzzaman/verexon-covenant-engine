@@ -56,7 +56,7 @@ export async function AuthShell({ title, subtitle, children }: { title: string; 
         </div>
 
         <p className="relative z-10 text-xs text-[#5f6878]">
-          © {new Date().getFullYear()} Verexon Global Consulting (Pvt) Ltd. Confidential client workspace.
+          © {new Date().getFullYear()} Verexon Consultancy. Confidential client workspace.
         </p>
       </div>
 

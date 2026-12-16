@@ -1,11 +1,11 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useState } from "react"
 import Link from "next/link"
 import { Loader2Icon, MailIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { resendConfirmationAction, signInAction } from "@/app/(auth)/actions"
+import { resendConfirmationAction, signInAction, signInLinkAction } from "@/app/(auth)/actions"
 import { FormMessage } from "@/components/auth/form-message"
 import { PasswordField } from "@/components/auth/password-field"
 
@@ -45,6 +45,7 @@ export function SignInForm({ next, passwordReset, linkExpired, emailConfirmed = 
       </p>
     </form>
     {state?.unconfirmedEmail && <ResendConfirmation email={state.unconfirmedEmail} />}
+    <SignInLink next={next} />
     </>
   )
 }
@@ -59,6 +60,39 @@ export function ResendConfirmation({ email }: { email: string }) {
       <Button type="submit" variant="outline" size="sm" className="w-full" disabled={pending}>
         {pending && <Loader2Icon className="size-4 animate-spin" />}
         Resend confirmation email
+      </Button>
+    </form>
+  )
+}
+
+/** Passwordless sign-in for an existing account: a one-time link sent by email. */
+function SignInLink({ next }: { next: string }) {
+  const [open, setOpen] = useState(false)
+  const [state, formAction, pending] = useActionState(signInLinkAction, undefined)
+  if (!open) {
+    return (
+      <div className="mt-4 text-center">
+        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setOpen(true)}>
+          Email me a sign-in link instead
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <form action={formAction} className="mt-4 space-y-3 rounded-lg border p-4">
+      <input type="hidden" name="next" value={next} />
+      <p className="text-sm font-medium">Sign in with an email link</p>
+      {state?.error && <FormMessage tone="error">{state.error}</FormMessage>}
+      {state?.success && <FormMessage tone="success">{state.success}</FormMessage>}
+      <InputGroup>
+        <InputGroupAddon>
+          <MailIcon className="size-4 text-muted-foreground" />
+        </InputGroupAddon>
+        <InputGroupInput aria-label="Work email for sign-in link" name="email" type="email" defaultValue={state?.values?.email} autoComplete="email" placeholder="you@company.com" required />
+      </InputGroup>
+      <Button type="submit" variant="outline" className="w-full" disabled={pending}>
+        {pending && <Loader2Icon className="size-4 animate-spin" />}
+        Send sign-in link
       </Button>
     </form>
   )
