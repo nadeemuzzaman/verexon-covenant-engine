@@ -11,6 +11,8 @@ export type BriefingItem = {
   body: string
   href: string
   action: string
+  /** The date the item is about, for ordering items of the same severity: soonest first. */
+  when?: string
 }
 
 export function buildBriefing(data: WorkspaceData): BriefingItem[] {
@@ -27,6 +29,7 @@ export function buildBriefing(data: WorkspaceData): BriefingItem[] {
       out.push({
         severity: "critical",
         title: `${name} breached at ${fmtDate(c.testDate)}`,
+        when: c.testDate,
         body: `${who(v)}. ${c.notes[0] ?? "The result is outside the threshold."}${cure} Record a waiver, cure or reset once agreed with the lender.`,
         href: `/facilities/${v.facility.id}#${v.covenant.id}`,
         action: "Open covenant",
@@ -35,6 +38,7 @@ export function buildBriefing(data: WorkspaceData): BriefingItem[] {
       out.push({
         severity: "warning",
         title: `${name} can't be tested for ${fmtDate(c.testDate)}`,
+        when: c.testDate,
         body: `${who(v)}. ${c.notes[0] ?? "Figures are missing."}`,
         href: "/financials",
         action: "Add figures",
@@ -43,6 +47,7 @@ export function buildBriefing(data: WorkspaceData): BriefingItem[] {
       out.push({
         severity: "warning",
         title: `${name} is close to its limit`,
+        when: c.testDate,
         body: `${who(v)}. Headroom ${fmtPct(c.headroomPct)} at ${fmtDate(c.testDate)}${c.cushion ? `; ${c.cushion.label.toLowerCase()} ${fmtPct(c.cushion.pctOfBase)} before a breach` : ""}.`,
         href: `/facilities/${v.facility.id}#${v.covenant.id}`,
         action: "Open covenant",
@@ -52,6 +57,7 @@ export function buildBriefing(data: WorkspaceData): BriefingItem[] {
       out.push({
         severity: v.projected.status === "breach" ? "critical" : "warning",
         title: `${name} projected to ${v.projected.status === "breach" ? "breach" : "fall into watch"} at ${fmtDate(v.projected.testDate)}`,
+        when: v.projected.testDate,
         body: `${who(v)}. Based on the projections entered. ${v.projected.status === "breach" ? "Time to plan a conversation with the lender, a cure or a reset." : "Headroom narrows to " + fmtPct(v.projected.headroomPct) + "."}`,
         href: `/facilities/${v.facility.id}#${v.covenant.id}`,
         action: "See projection",
@@ -85,7 +91,8 @@ export function buildBriefing(data: WorkspaceData): BriefingItem[] {
   }
 
   const rank = { critical: 0, warning: 1, info: 2 }
-  return out.sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, 8)
+  // Same severity: the soonest date first, items without a date after them.
+  return out.sort((a, b) => rank[a.severity] - rank[b.severity] || (a.when ?? "9999").localeCompare(b.when ?? "9999")).slice(0, 8)
 }
 
 export function metricKindOf(metric: keyof typeof METRICS) {
