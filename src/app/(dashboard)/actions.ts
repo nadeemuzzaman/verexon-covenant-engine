@@ -307,8 +307,11 @@ export async function savePeriodAction(_prev: ActionResult | undefined, fd: Form
   const { error } = id ? await s.db.from("cov_financials").update(row).eq("id", id) : await s.db.from("cov_financials").insert(row)
   if (error) return { ok: false, message: error.code === "23505" ? "That borrower already has a period of this length ending on that date. Edit it instead." : dbMessage(error) }
   refresh()
-  const warn = issues.filter((i) => i.severity === "warning").length
-  return { ok: true, message: warn ? `Saved with ${warn} point${warn === 1 ? "" : "s"} to review.` : "Saved. No issues found." }
+  const warnings = issues.filter((i) => i.severity === "warning")
+  const warn = warnings.length
+  return warn
+    ? { ok: true, message: `Saved with ${warn} point${warn === 1 ? "" : "s"} to review on Financial inputs.`, details: warnings.map((i) => i.message) }
+    : { ok: true, message: "Saved. No issues found." }
 }
 
 export async function deletePeriodAction(id: string): Promise<ActionResult> {
