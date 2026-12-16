@@ -94,7 +94,7 @@ export default async function HelpPage() {
                 <span className="text-muted-foreground">{STATUS_HELP[k]}</span>
               </div>
             ))}
-            <p className="pt-2 text-xs text-muted-foreground">Results that use projected figures are labelled Projected and are never used on a certificate.</p>
+            <p className="pt-2 text-xs text-muted-foreground">Results that use projected figures are labelled Projected and are never used on a certificate. Results that rest on figures with a review point still open are labelled Provisional until someone reviews those figures on Financial inputs.</p>
           </CardContent>
         </Card>
       </div>

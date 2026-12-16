@@ -1,5 +1,6 @@
 "use client"
 
+import { useFormSubmit } from "@/hooks/use-form-submit"
 import { useActionState, useState } from "react"
 import { Loader2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -22,8 +23,9 @@ function Submit({ pending, label }: { pending: boolean; label: string }) {
 
 export function BorrowerForm({ borrower, onDone }: { borrower?: Borrower; onDone?: () => void }) {
   const [state, action, pending] = useActionState(saveBorrowerAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state, { onSuccess: onDone })
   return (
-    <form action={action} className="grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end" onSubmit={() => onDone?.()}>
+    <form ref={formRef} onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end">
       {borrower && <input type="hidden" name="id" value={borrower.id} />}
       <Field label="Borrower name" htmlFor="b-name">
         <Input id="b-name" name="name" defaultValue={borrower?.name} maxLength={160} required placeholder="Company legal name" />
@@ -39,9 +41,10 @@ export function BorrowerForm({ borrower, onDone }: { borrower?: Borrower; onDone
 
 export function FacilityForm({ facility, borrowers, perspective }: { facility?: Facility; borrowers: Borrower[]; perspective: "borrower" | "lender" }) {
   const [state, action, pending] = useActionState(saveFacilityAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   const needsBorrower = perspective === "lender" || borrowers.length > 1
   return (
-    <form action={action} className="space-y-4">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
       {facility && <input type="hidden" name="id" value={facility.id} />}
       <div className="grid gap-4 md:grid-cols-2">
         {needsBorrower ? (
@@ -102,11 +105,12 @@ export function FacilityForm({ facility, borrowers, perspective }: { facility?: 
 
 export function CovenantForm({ facilityId, covenant, defaultBuffer }: { facilityId: string; covenant?: Covenant; defaultBuffer: number }) {
   const [state, action, pending] = useActionState(saveCovenantAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   const [metric, setMetric] = useState<MetricKey>(covenant?.metric ?? "net_leverage")
   const [cure, setCure] = useState(covenant?.equityCureAllowed ?? false)
   const def = METRICS[metric]
   return (
-    <form action={action} className="space-y-4">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
       <input type="hidden" name="facility_id" value={facilityId} />
       {covenant && <input type="hidden" name="id" value={covenant.id} />}
       <div className="grid gap-4 md:grid-cols-3">
@@ -198,9 +202,10 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer }: { facility
 
 export function CureForm({ covenantId, testDates, cureAllowed }: { covenantId: string; testDates: string[]; cureAllowed: boolean }) {
   const [state, action, pending] = useActionState(saveCureAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   const [kind, setKind] = useState(cureAllowed ? "equity_cure" : "waiver")
   return (
-    <form action={action} className="space-y-3">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-3">
       <input type="hidden" name="covenant_id" value={covenantId} />
       <div className="grid gap-3 md:grid-cols-4">
         <Field label="Test date" htmlFor={`k-date-${covenantId}`}>

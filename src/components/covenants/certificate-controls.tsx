@@ -1,5 +1,6 @@
 "use client"
 
+import { useFormSubmit } from "@/hooks/use-form-submit"
 import { useActionState, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { CheckCheckIcon, CheckIcon, Loader2Icon, PrinterIcon, Undo2Icon } from "lucide-react"
@@ -8,13 +9,15 @@ import { Input } from "@/components/ui/input"
 import { deleteDraftCertificateAction, prepareCertificateAction, transitionCertificateAction } from "@/app/(dashboard)/actions"
 import type { ActionResult } from "@/lib/actions-util"
 import { Field, FormResult, selectCls } from "./form-result"
+import { fmtDate } from "@/lib/covenants/format"
 
 export function PrepareCertificateForm({ facilities, preselect }: { facilities: { id: string; name: string; dates: string[] }[]; preselect?: string }) {
   const [state, action, pending] = useActionState(prepareCertificateAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   const [facility, setFacility] = useState(preselect && facilities.some((f) => f.id === preselect) ? preselect : facilities[0]?.id)
   const dates = facilities.find((f) => f.id === facility)?.dates ?? []
   return (
-    <form action={action} className="space-y-3">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-3">
       <div className="grid gap-3 md:grid-cols-[1fr_200px_auto] md:items-end">
         <Field label="Facility" htmlFor="cert-fac">
           <select id="cert-fac" name="facility_id" className={selectCls} value={facility} onChange={(e) => setFacility(e.target.value)}>
@@ -25,9 +28,9 @@ export function PrepareCertificateForm({ facilities, preselect }: { facilities: 
         </Field>
         <Field label="Test date" htmlFor="cert-date">
           <select id="cert-date" name="test_date" className={selectCls} key={facility} defaultValue={dates[0]}>
-            {dates.length === 0 && <option value="">No test date has passed yet</option>}
+            {dates.length === 0 && <option value="">No test date has full actual figures yet</option>}
             {dates.map((d) => (
-              <option key={d} value={d}>{d}</option>
+              <option key={d} value={d}>{fmtDate(d)}</option>
             ))}
           </select>
         </Field>

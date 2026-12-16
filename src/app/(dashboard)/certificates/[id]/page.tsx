@@ -204,6 +204,11 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
               <p className="text-xs text-muted-foreground">{when ? fmtDate(String(when).slice(0, 10)) : ""}</p>
             </div>
           ))}
+          {cert.reviewedBy && (cert.reviewedBy === cert.preparedBy || cert.reviewedBy === cert.approvedBy) && (
+            <p className="text-xs text-muted-foreground sm:col-span-3">
+              The same person carried out more than one of these steps, which a single-member workspace allows. With a second member in the workspace, preparation, review and approval are kept apart.
+            </p>
+          )}
           <div className="space-y-6 sm:col-span-3">
             <p className="text-xs text-muted-foreground">Signed for and on behalf of {snap.preparedFor}</p>
             <div className="grid gap-6 sm:grid-cols-2">

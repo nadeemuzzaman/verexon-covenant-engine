@@ -1,5 +1,6 @@
 "use client"
 
+import { useFormSubmit } from "@/hooks/use-form-submit"
 import { useActionState, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { useTheme } from "next-themes"
@@ -93,6 +94,7 @@ function LayerNote({ children }: { children: React.ReactNode }) {
 
 function AccountTab({ account }: { account: AccountInfo }) {
   const [state, action, pending] = useActionState(updateProfileAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   const { theme, setTheme } = useTheme()
   const mounted = useSyncExternalStore(subscribe, () => true, () => false)
   return (
@@ -103,7 +105,7 @@ function AccountTab({ account }: { account: AccountInfo }) {
           <CardDescription>Your name appears in the header and on the certificates you prepare, review or approve.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form action={action} className="space-y-3">
+          <form ref={formRef} onSubmit={onSubmit} className="space-y-3">
             <Field label="Full name" htmlFor="fullName">
               <Input id="fullName" name="fullName" defaultValue={account.fullName} maxLength={120} required />
             </Field>
@@ -174,11 +176,12 @@ function AccountTab({ account }: { account: AccountInfo }) {
 
 function WorkspaceTab({ workspace, appDefaults }: { workspace: WorkspaceInfo; appDefaults: AppSettings }) {
   const [state, action, pending] = useActionState(updateWorkspaceSettingsAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   const [units, setUnits] = useState<DisplayUnits>(workspace.units)
   const preview = makeMoneyFormatters({ units })
   const ro = !workspace.canEdit
   return (
-    <form action={action} className="space-y-4">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
       <LayerNote>
         These settings apply to {workspace.company} only, in Covenant Engine and in CFO Suite. {ro ? "Only the workspace owner can change them." : "Blank fields use the Covenant Engine defaults shown in grey."}
       </LayerNote>
@@ -258,9 +261,10 @@ function WorkspaceTab({ workspace, appDefaults }: { workspace: WorkspaceInfo; ap
 
 function AppTab({ app }: { app: AppSettings }) {
   const [state, action, pending] = useActionState(updateAppSettingsAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   const [review, setReview] = useState(app.requireInputReview)
   return (
-    <form action={action} className="space-y-4">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
       <LayerNote>Covenant Engine settings apply to every client workspace. A workspace&apos;s own values override these defaults.</LayerNote>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -309,10 +313,11 @@ function AppTab({ app }: { app: AppSettings }) {
 
 function PlatformTab({ platform, productTitle }: { platform: PlatformSettings; productTitle: string }) {
   const [state, action, pending] = useActionState(updatePlatformSettingsAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   const [name, setName] = useState(platform.productName)
   const [approval, setApproval] = useState(platform.requireApproval)
   return (
-    <form action={action} className="space-y-4">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
       <LayerNote>Platform settings are shared by every Verexon product: CFO Suite, M&amp;A War Room and Covenant Engine.</LayerNote>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -442,7 +447,7 @@ export function SettingsClient({
 
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 pt-0 md:p-6 md:pt-0">
-      <PageHeader title="Settings" description={`Every control for ${productTitle}, from your own account to the settings shared by all clients.`} />
+      <PageHeader title="Settings" description={isPlatformAdmin ? `Every control for ${productTitle}, from your own account to the settings shared by all clients.` : workspace ? "Your account and the settings for this workspace." : "Your account settings."} />
       <div className="grid gap-5 lg:grid-cols-[220px_1fr]">
         <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto lg:flex-col">
           {visible.map((t) => (

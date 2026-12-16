@@ -8,11 +8,11 @@ import { parseCsv, parseInputSheet, type Cell, type ParsedPeriod } from "@/lib/c
 import { toMonthEnd } from "@/lib/covenants/periods"
 import { FINANCIAL_FIELDS, type DataIssue, type FinancialField, type FinancialPeriod, type MetricKey } from "@/lib/covenants/types"
 import { NO_SESSION, amount, date, dbMessage, longText, session, text, type ActionResult } from "@/lib/actions-util"
-import { toPeriod } from "@/lib/data"
+import { toPeriod, todayIso } from "@/lib/data"
 import { buildCertificate } from "@/lib/certificates"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { canManage } from "@/lib/workspace"
-import { SAMPLE_BORROWERS, SAMPLE_PROJECTION_ENDS, SAMPLE_QUARTER_ENDS } from "@/lib/sample"
+import { buildSample } from "@/lib/sample"
 
 const FACILITY_TYPES = ["term_loan", "revolver", "unitranche", "venture_debt", "bond", "other"]
 const FREQUENCIES = ["monthly", "quarterly", "semi_annual", "annual"]
@@ -575,7 +575,8 @@ export async function deleteDraftCertificateAction(id: string): Promise<ActionRe
 export async function loadSampleAction(): Promise<ActionResult> {
   const s = await session()
   if (!s) return NO_SESSION
-  const list = SAMPLE_BORROWERS[s.ctx.perspective]
+  const sample = buildSample(todayIso())
+  const list = sample.borrowers[s.ctx.perspective]
   for (const b of list) {
     const { data: existing } = await s.db.from("cov_borrowers").select("id").eq("name", b.name).maybeSingle()
     if (existing) continue
@@ -593,15 +594,15 @@ export async function loadSampleAction(): Promise<ActionResult> {
     if (fe || !fac) return { ok: false, message: dbMessage(fe) }
     const covRows = b.covenants.map((c) => ({
       facility_id: fac.id, metric: c.metric, operator: c.operator, threshold: c.threshold, step_downs: c.stepDowns ?? [],
-      frequency: "quarterly", first_test_date: "2025-03-31", equity_cure_allowed: Boolean(c.equityCure), max_cures: c.equityCure ? 2 : 0,
+      frequency: "quarterly", first_test_date: sample.firstTestDate, equity_cure_allowed: Boolean(c.equityCure), max_cures: c.equityCure ? 2 : 0,
       clause_reference: c.clause, definition: `${METRICS[c.metric].formula}. Sample wording; replace with the facility agreement's definition.`,
     }))
     const { error: ce } = await s.db.from("cov_covenants").insert(covRows)
     if (ce) return { ok: false, message: dbMessage(ce) }
     const now = new Date().toISOString()
     const finRows = [
-      ...b.quarters.map((v, i) => ({ v, end: SAMPLE_QUARTER_ENDS[i], proj: false, reviewed: i !== b.unreviewed })),
-      ...b.projections.map((v, i) => ({ v, end: SAMPLE_PROJECTION_ENDS[i], proj: true, reviewed: true })),
+      ...b.quarters.map((v, i) => ({ v, end: sample.quarterEnds[i], proj: false, reviewed: i !== b.unreviewed })),
+      ...b.projections.map((v, i) => ({ v, end: sample.projectionEnds[i], proj: true, reviewed: true })),
     ].map(({ v, end, proj, reviewed }) => {
       const values: Partial<Record<FinancialField, number | null>> = {}
       for (const f of FINANCIAL_FIELDS) values[f] = v[f] ?? null

@@ -451,7 +451,8 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
         components.push({ label: "Equity cure", value: cureAmt })
         value += cureAmt
       }
-      components.push({ label, value })
+      // A total line only adds information when something was added or taken away.
+      if (components.length > 1) components.push({ label, value })
       return finish({ value, components, notes, periodIds, projected, cushion: { label: `${label} can fall by`, amount: value - t, pctOfBase: value > 0 ? (value - t) / value : null } })
     }
     case "max_capex": {

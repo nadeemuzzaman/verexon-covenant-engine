@@ -18,7 +18,7 @@ import { signOutAction } from "@/app/(auth)/actions"
 function initials(name: string, email: string): string {
   const source = name.trim() || email.split("@")[0] || ""
   const parts = source.split(/[\s._-]+/).filter(Boolean)
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase() || "U"
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "U"
 }
 
 export function NavUser({ email, name }: { email: string; name: string }) {

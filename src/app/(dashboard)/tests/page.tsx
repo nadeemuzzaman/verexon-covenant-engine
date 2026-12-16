@@ -33,7 +33,13 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
   const rows = data.views
     .flatMap((v) => v.results.map((r) => ({ v, r })))
     .filter(({ r }) => filter.match(r.status, r.projected))
-    .sort((a, b) => b.r.testDate.localeCompare(a.r.testDate) || a.v.facility.name.localeCompare(b.v.facility.name))
+    // Upcoming dates first, soonest at the top; then past dates, latest first.
+    .sort((a, b) => {
+      const af = a.r.testDate >= data.today, bf = b.r.testDate >= data.today
+      if (af !== bf) return af ? -1 : 1
+      const byDate = af ? a.r.testDate.localeCompare(b.r.testDate) : b.r.testDate.localeCompare(a.r.testDate)
+      return byDate || a.v.facility.name.localeCompare(b.v.facility.name) || covenantTitle(a.v.covenant).localeCompare(covenantTitle(b.v.covenant))
+    })
 
   const byDate = new Map<string, typeof rows>()
   for (const row of rows) byDate.set(row.r.testDate, [...(byDate.get(row.r.testDate) ?? []), row])
@@ -52,35 +58,39 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
       {byDate.size === 0 ? (
         <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">No tests match this filter.</CardContent></Card>
       ) : (
-        [...byDate.entries()].map(([date, list]) => {
+        [...byDate.entries()].map(([date, list], i, all) => {
           const days = daysBetween(data.today, date)
+          const firstPast = days < 0 && (i === 0 || daysBetween(data.today, all[i - 1][0]) >= 0)
           return (
-            <Card key={date} className="py-0">
+            <section key={date} className="flex flex-col gap-2">
+            {i === 0 && days >= 0 && <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Upcoming</h2>}
+            {firstPast && <h2 className={cn("text-xs font-medium uppercase tracking-wide text-muted-foreground", i > 0 && "mt-3")}>Past tests</h2>}
+            <Card className="py-0">
               <CardHeader className="pt-4">
                 <CardTitle className="text-sm tabular-nums">{fmtDate(date)}</CardTitle>
                 <CardDescription>{days === 0 ? "Today" : days > 0 ? `In ${days} days` : `${-days} days ago`}</CardDescription>
               </CardHeader>
               <CardContent className="overflow-x-auto p-0">
-                <Table>
+                <Table className="min-w-[760px] table-fixed">
                   <TableHeader>
                     <TableRow>
-                      {lender && <TableHead className="pl-6">Borrower</TableHead>}
-                      <TableHead className={lender ? "" : "pl-6"}>Facility</TableHead>
+                      {lender && <TableHead className="w-[18%] pl-6">Borrower</TableHead>}
+                      <TableHead className={cn(lender ? "w-[16%]" : "w-[22%] pl-6")}>Facility</TableHead>
                       <TableHead>Covenant</TableHead>
-                      <TableHead className="text-right">Threshold</TableHead>
-                      <TableHead className="text-right">Result</TableHead>
-                      <TableHead className="text-right">Headroom</TableHead>
-                      <TableHead className="pr-6">Status</TableHead>
+                      <TableHead className="w-[10%] text-right">Threshold</TableHead>
+                      <TableHead className="w-[10%] text-right">Result</TableHead>
+                      <TableHead className="w-[10%] text-right">Headroom</TableHead>
+                      <TableHead className="w-[150px] pr-6">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {list.map(({ v, r }) => (
                       <TableRow key={v.covenant.id}>
-                        {lender && <TableCell className="pl-6">{v.borrower.name}</TableCell>}
-                        <TableCell className={lender ? "" : "pl-6"}>{v.facility.name}</TableCell>
-                        <TableCell>
+                        {lender && <TableCell className="truncate pl-6" title={v.borrower.name}>{v.borrower.name}</TableCell>}
+                        <TableCell className={cn("truncate", !lender && "pl-6")} title={v.facility.name}>{v.facility.name}</TableCell>
+                        <TableCell className="whitespace-normal">
                           <Link className="hover:underline" href={`/facilities/${v.facility.id}#${v.covenant.id}`}>{covenantTitle(v.covenant)}</Link>
-                          {r.notes[0] && r.status !== "pass" && <span className="block max-w-md truncate text-xs text-muted-foreground" title={r.notes.join(" ")}>{r.notes[0]}</span>}
+                          {r.notes[0] && r.status !== "pass" && <span className="block truncate text-xs text-muted-foreground" title={r.notes.join(" ")}>{r.notes[0]}</span>}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">{fmtMetric(v.covenant.metric, r.threshold, money.fmtCurrencyCompact)}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmtMetric(v.covenant.metric, r.value, money.fmtCurrencyCompact)}</TableCell>
@@ -92,6 +102,7 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
                 </Table>
               </CardContent>
             </Card>
+            </section>
           )
         })
       )}

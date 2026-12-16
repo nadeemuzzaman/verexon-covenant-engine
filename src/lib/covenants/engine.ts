@@ -211,6 +211,8 @@ export function currentTest(results: TestResult[], today: string): TestResult | 
 }
 
 /** The first future test that is projected to fail or fall into watch. */
+/** The projection that matters most: the first projected breach, otherwise the first projected watch. */
 export function projectedConcern(results: TestResult[], today: string): TestResult | null {
-  return results.find((r) => r.testDate > today && r.projected && (r.status === "breach" || r.status === "watch")) ?? null
+  const ahead = results.filter((r) => r.testDate > today && r.projected)
+  return ahead.find((r) => r.status === "breach") ?? ahead.find((r) => r.status === "watch") ?? null
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { useFormSubmit } from "@/hooks/use-form-submit"
 import { useActionState, useState, useTransition } from "react"
 import { CheckIcon, DownloadIcon, Loader2Icon, UploadCloudIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -27,8 +28,9 @@ function BorrowerSelect({ borrowers, value, id }: { borrowers: BorrowerOpt[]; va
 
 export function UploadForm({ borrowers, borrowerId }: { borrowers: BorrowerOpt[]; borrowerId?: string }) {
   const [state, action, pending] = useActionState(uploadFinancialsAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   return (
-    <form action={action} className="space-y-3">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-3">
       <BorrowerSelect borrowers={borrowers} value={borrowerId} id="u-borrower" />
       <Field label="Inputs file" htmlFor="u-file" hint=".xlsx or .csv laid out like the template, up to 5 MB.">
         <Input id="u-file" name="file" type="file" accept=".xlsx,.csv" required />
@@ -52,8 +54,9 @@ export function UploadForm({ borrowers, borrowerId }: { borrowers: BorrowerOpt[]
 
 export function CfoImportForm({ borrowers, borrowerId, count }: { borrowers: BorrowerOpt[]; borrowerId?: string; count: number }) {
   const [state, action, pending] = useActionState(importFromCfoSuiteAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   return (
-    <form action={action} className="space-y-3">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-3">
       <p className="text-sm text-muted-foreground">
         {count} period{count === 1 ? "" : "s"} of validated statements are in CFO Suite for this workspace. Import them instead of entering the figures twice. Lease payments and EBITDA adjustments aren&apos;t in CFO Suite; add them here if a covenant needs them.
       </p>
@@ -81,6 +84,7 @@ export type PeriodFormValues = {
 
 export function PeriodForm({ borrowers, initial }: { borrowers: BorrowerOpt[]; initial?: PeriodFormValues }) {
   const [state, action, pending] = useActionState(savePeriodAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
   const v = initial?.values ?? {}
   const box = (f: FinancialField) => (
     <Field key={f} label={FIELD_LABELS[f]} htmlFor={`p-${f}`}>
@@ -88,7 +92,7 @@ export function PeriodForm({ borrowers, initial }: { borrowers: BorrowerOpt[]; i
     </Field>
   )
   return (
-    <form action={action} className="space-y-5">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-5">
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       <div className="grid gap-4 md:grid-cols-4">
         <BorrowerSelect borrowers={borrowers} value={initial?.borrowerId} id="p-borrower" />
