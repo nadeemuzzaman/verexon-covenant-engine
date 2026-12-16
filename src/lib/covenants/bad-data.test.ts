@@ -1,6 +1,6 @@
 // Bad-data and edge cases: the engine must flag or refuse, never guess.
 import { describe, expect, it } from "vitest"
-import { runTest, thresholdAt, headroomPct } from "./engine"
+import { runTest, thresholdAt, headroomPct, projectedConcern } from "./engine"
 import { parseAmount, parseDate, parseInputSheet } from "./parse"
 import { checkAll, findGaps } from "./data-quality"
 import type { Covenant, Cure, FinancialPeriod } from "./types"
@@ -111,5 +111,42 @@ describe("data checks on suspicious figures", () => {
   it("finds a missing quarter in the series", () => {
     const p = [q("2026-03-31", { ebitda: 1 }), q("2026-09-30", { ebitda: 1 })]
     expect(findGaps(p).length).toBeGreaterThan(0)
+  })
+})
+
+describe("what the reader sees", () => {
+  it("shows a liquidity calculation without repeating the cash line", () => {
+    const p = quarters(100, { cash: 500 })
+    const r = runTest(cov({ metric: "min_liquidity", operator: "min", threshold: 200 }), "2026-12-31", p, [], opts)
+    expect(r.components.filter((c) => c.label === "Cash").length).toBe(1)
+  })
+  it("puts a projected breach ahead of an earlier projected watch", () => {
+    const base = { covenantId: "c1", threshold: 1, operator: "max" as const, value: 1, headroomPct: 0, cushion: null, components: [], notes: [], periodIds: [], cureApplied: null }
+    const results = [
+      { ...base, testDate: "2027-03-31", status: "watch" as const, projected: true },
+      { ...base, testDate: "2027-06-30", status: "breach" as const, projected: true },
+    ]
+    expect(projectedConcern(results, "2026-12-16")?.status).toBe("breach")
+  })
+})
+
+describe("sample portfolio dates", async () => {
+  const { buildSample, lastQuarterEndBefore } = await import("@/lib/sample")
+  it("anchors on the last quarter end before today", () => {
+    expect(lastQuarterEndBefore("2026-12-16")).toBe("2026-09-30")
+    expect(lastQuarterEndBefore("2026-12-31")).toBe("2026-09-30")
+    expect(lastQuarterEndBefore("2027-01-01")).toBe("2026-12-31")
+    expect(lastQuarterEndBefore("2027-04-15")).toBe("2027-03-31")
+  })
+  it("first tests the fourth quarter, so twelve months of figures exist", () => {
+    const s = buildSample("2026-12-16")
+    expect(s.quarterEnds).toHaveLength(7)
+    expect(s.quarterEnds[6]).toBe("2026-09-30")
+    expect(s.firstTestDate).toBe("2025-12-31")
+    expect(s.projectionEnds[0]).toBe("2026-12-31")
+    const nw = s.borrowers.lender[0]
+    expect(nw.covenants[0].stepDowns?.[0].effective_from).toBe("2026-12-31")
+    expect(nw.facility.maturity > s.projectionEnds[3]).toBe(true)
+    expect(s.borrowers.lender[2].facility.maturity).toBe("2027-06-30")
   })
 })

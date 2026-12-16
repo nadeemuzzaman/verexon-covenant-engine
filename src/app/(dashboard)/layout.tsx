@@ -39,7 +39,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         perspective={ctx.perspective}
         isAdmin={ctx.profile.isPlatformAdmin}
       />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <header className="flex h-16 shrink-0 items-center gap-2" data-print-hide>
           <div className="flex items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
@@ -56,7 +56,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </header>
         <CommandPalette perspective={ctx.perspective} />
         <FormatProvider prefs={normalizePrefs({ units: ctx.displayUnits })}>
-          <main className="flex flex-1 flex-col">{children}</main>
+          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         </FormatProvider>
       </SidebarInset>
     </SidebarProvider>

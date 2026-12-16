@@ -2,6 +2,7 @@
 // user's own database session, so row level security limits every query to
 // their workspace (see migration cov_0001).
 
+import { METRICS } from "@/lib/covenants/metrics"
 import { cache } from "react"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { getActiveContext, effectiveWatchBuffer, type WorkspaceContext } from "@/lib/workspace"
@@ -176,6 +177,14 @@ export function todayIso(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+// Period-wide warnings recorded at CFO Suite import, mapped to the figures they
+// put in doubt. Any other warning without a field applies to the whole period.
+const ISSUE_FIELDS: Record<string, string[]> = {
+  cfo_no_cash_flow: ["capex", "scheduled_principal"],
+  cfo_ytd_unconfirmed: ["revenue", "ebitda", "ebitda_addbacks", "interest_expense", "scheduled_principal", "lease_payments", "taxes_paid", "capex"],
+  cfo_balance_sheet_difference: ["cash", "total_debt", "current_assets", "current_liabilities", "total_equity", "intangible_assets"],
+}
+
 /** Everything a page needs, with every covenant tested. Cached for one request. */
 export const getWorkspaceData = cache(async (): Promise<WorkspaceData | null> => {
   const ctx = await getActiveContext()
@@ -252,11 +261,18 @@ export const getWorkspaceData = cache(async (): Promise<WorkspaceData | null> =>
   // date, or from a balance sheet that does not balance). Say why; never hide it.
   const reviewed = new Set(periods.filter((x) => x.reviewedAt).map((x) => x.id))
   for (const v of views) {
+    const def = METRICS[v.covenant.metric]
+    const used = new Set<string>([...def.flows, ...def.balances])
     for (const r of v.results) {
       const reasons = new Set<string>()
       for (const id of r.periodIds) {
         if (reviewed.has(id)) continue
-        for (const i of issues.get(id) ?? []) if (i.severity === "warning") reasons.add(i.message)
+        for (const i of issues.get(id) ?? []) {
+          // A warning on a figure this covenant doesn't use doesn't make its result provisional.
+          if (i.severity !== "warning") continue
+          const fields = ISSUE_FIELDS[i.code] ?? (i.field ? [i.field] : null)
+          if (!fields || fields.some((f) => used.has(f))) reasons.add(i.message)
+        }
       }
       if (reasons.size) r.provisional = [...reasons]
     }

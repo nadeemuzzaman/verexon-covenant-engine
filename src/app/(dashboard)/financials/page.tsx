@@ -113,7 +113,7 @@ export default async function FinancialsPage({ searchParams }: { searchParams: P
           <Card className="py-0">
             <CardHeader className="pt-5">
               <CardTitle className="text-sm">{borrower.name}</CardTitle>
-              <CardDescription>{money.unitLabel}. Shaded columns are projections. Bold rows are used by active covenants.</CardDescription>
+              <CardDescription>{money.unitLabel}. Shaded columns are projections. Bold rows are required by active covenants.</CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto p-0">
               <table className="w-full min-w-max text-sm">
@@ -187,7 +187,7 @@ export default async function FinancialsPage({ searchParams }: { searchParams: P
             <CardHeader>
               <CardTitle className="text-sm">Checks on these figures</CardTitle>
               <CardDescription>
-                {flagged.length === 0 ? "No flags. Every period passed the checks." : `${flagged.filter((p) => !p.reviewedAt).length} of ${flagged.length} flagged period${flagged.length === 1 ? "" : "s"} still need a reviewer's note.`}
+                {flagged.length === 0 ? "No flags. Every period passed the checks." : `${flagged.filter((p) => !p.reviewedAt).length} of ${flagged.length} flagged period${flagged.length === 1 ? "" : "s"} ${flagged.filter((p) => !p.reviewedAt).length === 1 ? "still needs" : "still need"} a reviewer's note.`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

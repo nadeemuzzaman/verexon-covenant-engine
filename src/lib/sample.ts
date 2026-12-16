@@ -2,6 +2,7 @@
 // enters anything. Every sample row is marked is_sample / source 'sample', is
 // badged "Sample data" in the app, and is removed in one click.
 
+import { addMonths, monthEndFromIndex, monthIndex } from "@/lib/covenants/periods"
 import type { FinancialField, MetricKey } from "@/lib/covenants/types"
 
 type SampleCovenant = {
@@ -24,8 +25,11 @@ type SampleBorrower = {
   unreviewed?: number
 }
 
-const QUARTER_ENDS = ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
-const PROJ_ENDS = ["2026-12-31", "2027-03-31", "2027-06-30", "2027-09-30"]
+// Every sample date is set relative to the day the sample is loaded, so the
+// portfolio never ages: seven actual quarters ending at the last quarter end
+// before today, then four projected quarters. Offsets below are in months from
+// that last actual quarter end ("A").
+const OFFSET_TOKEN = /^A([+-]\d+)$/
 
 function series(base: Partial<Record<FinancialField, number>>, growth: Partial<Record<FinancialField, number>>, n: number) {
   return Array.from({ length: n }, (_, i) => {
@@ -41,9 +45,9 @@ function series(base: Partial<Record<FinancialField, number>>, growth: Partial<R
 const northwind: SampleBorrower = {
   name: "Northwind Logistics (sample)",
   sector: "Logistics",
-  facility: { name: "Senior term loan B", lender: "Atlas Credit Partners (sample)", type: "term_loan", commitment: 25_000_000, outstanding: 21_500_000, signed: "2024-11-15", maturity: "2029-11-15" },
+  facility: { name: "Senior term loan B", lender: "Atlas Credit Partners (sample)", type: "term_loan", commitment: 25_000_000, outstanding: 21_500_000, signed: "A-22", maturity: "A+38" },
   covenants: [
-    { metric: "net_leverage", operator: "max", threshold: 3.5, stepDowns: [{ effective_from: "2026-12-31", threshold: 3.25 }, { effective_from: "2027-12-31", threshold: 3 }], equityCure: true, clause: "Clause 22.2(a)" },
+    { metric: "net_leverage", operator: "max", threshold: 3.5, stepDowns: [{ effective_from: "A+3", threshold: 3.25 }, { effective_from: "A+15", threshold: 3 }], equityCure: true, clause: "Clause 22.2(a)" },
     { metric: "interest_cover", operator: "min", threshold: 3, clause: "Clause 22.2(b)" },
     { metric: "dscr", operator: "min", threshold: 1.2, clause: "Clause 22.2(c)" },
     { metric: "min_liquidity", operator: "min", threshold: 2_000_000, clause: "Clause 22.2(d)" },
@@ -65,10 +69,10 @@ const northwind: SampleBorrower = {
 const meridian: SampleBorrower = {
   name: "Meridian Health Software (sample)",
   sector: "Software",
-  facility: { name: "Growth term loan", lender: "Harbor Venture Debt (sample)", type: "venture_debt", commitment: 15_000_000, outstanding: 12_000_000, signed: "2025-02-01", maturity: "2028-02-01" },
+  facility: { name: "Growth term loan", lender: "Harbor Venture Debt (sample)", type: "venture_debt", commitment: 15_000_000, outstanding: 12_000_000, signed: "A-20", maturity: "A+16" },
   covenants: [
     { metric: "min_liquidity", operator: "min", threshold: 6_000_000, clause: "Section 7.1" },
-    { metric: "min_revenue", operator: "min", threshold: 24_000_000, stepDowns: [{ effective_from: "2026-12-31", threshold: 28_000_000 }], clause: "Section 7.2" },
+    { metric: "min_revenue", operator: "min", threshold: 24_000_000, stepDowns: [{ effective_from: "A+3", threshold: 28_000_000 }], clause: "Section 7.2" },
   ],
   quarters: series(
     { revenue: 6_100_000, ebitda: -1_400_000, interest_expense: 330_000, scheduled_principal: 0, taxes_paid: 0, capex: 120_000, cash: 19_500_000, total_debt: 12_000_000, current_assets: 24_000_000, current_liabilities: 7_200_000, total_equity: 21_000_000, intangible_assets: 2_000_000 },
@@ -86,7 +90,7 @@ const meridian: SampleBorrower = {
 const harbor: SampleBorrower = {
   name: "Harborline Foods (sample)",
   sector: "Food manufacturing",
-  facility: { name: "Revolving credit facility", lender: "Atlas Credit Partners (sample)", type: "revolver", commitment: 10_000_000, outstanding: 6_500_000, signed: "2024-06-30", maturity: "2027-06-30" },
+  facility: { name: "Revolving credit facility", lender: "Atlas Credit Partners (sample)", type: "revolver", commitment: 10_000_000, outstanding: 6_500_000, signed: "A-27", maturity: "A+9" },
   covenants: [
     { metric: "total_leverage", operator: "max", threshold: 3, clause: "Clause 21.1" },
     { metric: "current_ratio", operator: "min", threshold: 1.2, clause: "Clause 21.2" },
@@ -100,8 +104,40 @@ const harbor: SampleBorrower = {
   projections: [],
 }
 
-export const SAMPLE_BORROWERS = { borrower: [northwind], lender: [northwind, meridian, harbor] }
+const BORROWERS = { borrower: [northwind], lender: [northwind, meridian, harbor] }
 
-export const SAMPLE_QUARTER_ENDS = QUARTER_ENDS
-export const SAMPLE_PROJECTION_ENDS = PROJ_ENDS
+/** Last calendar quarter end strictly before the given day (YYYY-MM-DD). */
+export function lastQuarterEndBefore(today: string): string {
+  const idx = monthIndex(today)
+  // Quarter-end months are Mar, Jun, Sep, Dec (index % 3 === 2).
+  let q = idx - ((idx % 3) + 1) % 3
+  if (monthEndFromIndex(q) >= today) q -= 3
+  return monthEndFromIndex(q)
+}
+
+function resolve(token: string, anchor: string): string {
+  const m = OFFSET_TOKEN.exec(token)
+  return m ? addMonths(anchor, Number(m[1])) : token
+}
+
+/**
+ * The sample portfolio with real dates, anchored on `today`. The first test
+ * date is the fourth actual quarter, the first with twelve months of figures.
+ */
+export function buildSample(today: string) {
+  const anchor = lastQuarterEndBefore(today)
+  const quarterEnds = Array.from({ length: 7 }, (_, i) => addMonths(anchor, (i - 6) * 3))
+  const projectionEnds = Array.from({ length: 4 }, (_, i) => addMonths(anchor, (i + 1) * 3))
+  const dated = (perspective: keyof typeof BORROWERS): SampleBorrower[] =>
+    BORROWERS[perspective].map((b) => ({
+      ...b,
+      facility: { ...b.facility, signed: resolve(b.facility.signed, anchor), maturity: resolve(b.facility.maturity, anchor) },
+      covenants: b.covenants.map((c) => ({
+        ...c,
+        stepDowns: c.stepDowns?.map((sd) => ({ ...sd, effective_from: resolve(sd.effective_from, anchor) })),
+      })),
+    }))
+  return { borrowers: { borrower: dated("borrower"), lender: dated("lender") }, quarterEnds, projectionEnds, firstTestDate: quarterEnds[3] }
+}
+
 export type { SampleBorrower }
