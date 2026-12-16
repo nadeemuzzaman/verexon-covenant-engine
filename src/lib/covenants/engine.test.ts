@@ -35,7 +35,7 @@ describe("periods", () => {
   it("never treats a missing quarter as zero", () => {
     const r = ltm(year.slice(1), "2026-12-31", "ebitda")
     expect(r.value).toBeNull()
-    expect(r.missing).toContain("2026-03-31")
+    expect(r.missing).toContain("31 Mar 2026")
   })
   it("mixes an annual and quarters without double counting", () => {
     const fy = q("2025-12-31", { ebitda: 900 }, 12)

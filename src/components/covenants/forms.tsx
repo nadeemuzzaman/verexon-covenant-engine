@@ -1,6 +1,7 @@
 "use client"
 
 import { useFormSubmit } from "@/hooks/use-form-submit"
+import { fmtDate } from "@/lib/covenants/format"
 import { useActionState, useState } from "react"
 import { Loader2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -200,7 +201,7 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer }: { facility
   )
 }
 
-export function CureForm({ covenantId, testDates, cureAllowed }: { covenantId: string; testDates: string[]; cureAllowed: boolean }) {
+export function CureForm({ covenantId, testDates, cureAllowed, today }: { covenantId: string; testDates: string[]; cureAllowed: boolean; today: string }) {
   const [state, action, pending] = useActionState(saveCureAction, undefined)
   const [formRef, onSubmit] = useFormSubmit(action, state)
   const [kind, setKind] = useState(cureAllowed ? "equity_cure" : "waiver")
@@ -209,9 +210,9 @@ export function CureForm({ covenantId, testDates, cureAllowed }: { covenantId: s
       <input type="hidden" name="covenant_id" value={covenantId} />
       <div className="grid gap-3 md:grid-cols-4">
         <Field label="Test date" htmlFor={`k-date-${covenantId}`}>
-          <select id={`k-date-${covenantId}`} name="test_date" className={selectCls} required defaultValue={testDates[testDates.length - 1]}>
+          <select id={`k-date-${covenantId}`} name="test_date" className={selectCls} required defaultValue={[...testDates].reverse().find((d) => d <= today) ?? testDates[0]}>
             {testDates.map((d) => (
-              <option key={d} value={d}>{d}</option>
+              <option key={d} value={d} disabled={kind === "equity_cure" && d > today}>{fmtDate(d)}{d > today ? " (ahead)" : ""}</option>
             ))}
           </select>
         </Field>

@@ -24,6 +24,12 @@ export function toMonthEnd(iso: string): string {
   return monthEndFromIndex(monthIndex(iso))
 }
 
+/** A date as readers see it in messages, e.g. 31 Mar 2026. */
+export function readableDate(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+}
+
 export function isIsoDate(s: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
   const d = new Date(`${s}T00:00:00Z`)
@@ -89,7 +95,7 @@ export function ltm(periods: FinancialPeriod[], testDate: string, field: FlowFie
     return {
       value: null,
       periods: chosen,
-      missing: `No period ending ${gapAt} to complete the twelve months to ${testDate}.`,
+      missing: `No period ending ${readableDate(gapAt)} to complete the twelve months to ${readableDate(testDate)}.`,
       mixedLengths,
     }
   }
@@ -97,7 +103,7 @@ export function ltm(periods: FinancialPeriod[], testDate: string, field: FlowFie
   for (const p of chosen) {
     const v = p.values[field]
     if (v === null || v === undefined || !Number.isFinite(v)) {
-      return { value: null, periods: chosen, missing: `${fieldLabel(field)} is blank for the period ending ${p.periodEnd}.`, mixedLengths }
+      return { value: null, periods: chosen, missing: `${fieldLabel(field)} is blank for the period ending ${readableDate(p.periodEnd)}.`, mixedLengths }
     }
     total += v
   }
@@ -108,10 +114,10 @@ export function ltm(periods: FinancialPeriod[], testDate: string, field: FlowFie
 export function pointBalance(periods: FinancialPeriod[], testDate: string, field: BalanceField): { value: number | null; period: FinancialPeriod | null; missing: string | null } {
   const idx = monthIndex(testDate)
   const at = periods.filter((p) => monthIndex(p.periodEnd) === idx).sort((a, b) => a.periodMonths - b.periodMonths)
-  if (at.length === 0) return { value: null, period: null, missing: `No balance sheet at ${testDate}.` }
+  if (at.length === 0) return { value: null, period: null, missing: `No balance sheet at ${readableDate(testDate)}.` }
   // Prefer a period whose value is filled.
   const withValue = at.find((p) => p.values[field] !== null && p.values[field] !== undefined && Number.isFinite(p.values[field] as number))
-  if (!withValue) return { value: null, period: at[0], missing: `${fieldLabel(field)} is blank at ${testDate}.` }
+  if (!withValue) return { value: null, period: at[0], missing: `${fieldLabel(field)} is blank at ${readableDate(testDate)}.` }
   return { value: withValue.values[field] as number, period: withValue, missing: null }
 }
 

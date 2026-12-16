@@ -80,7 +80,7 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
                       <TableHead className="w-[10%] text-right">Threshold</TableHead>
                       <TableHead className="w-[10%] text-right">Result</TableHead>
                       <TableHead className="w-[10%] text-right">Headroom</TableHead>
-                      <TableHead className="w-[150px] pr-6">Status</TableHead>
+                      <TableHead className="w-[200px] pr-6">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

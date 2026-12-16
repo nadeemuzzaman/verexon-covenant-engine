@@ -10,7 +10,7 @@
 //   Revenue           | 1,250      | 1,310      | ...
 //   ...
 
-import { isIsoDate, toMonthEnd } from "./periods"
+import { isIsoDate, toMonthEnd, readableDate } from "./periods"
 import type { FinancialField } from "./types"
 
 export type Cell = string | number | boolean | Date | null | undefined
@@ -197,7 +197,7 @@ export function parseInputSheet(rows: Cell[][]): ParseResult {
   for (const col of columns) {
     const key = `${col.periodEnd}|${col.months}|${col.projection}`
     if (seen.has(key)) {
-      problems.push({ severity: "error", where: `Column ${colName(col.idx)}`, message: `Same period as column ${seen.get(key)} (${col.months} months to ${col.periodEnd}). Remove one.` })
+      problems.push({ severity: "error", where: `Column ${colName(col.idx)}`, message: `Same period as column ${seen.get(key)} (${col.months} months to ${readableDate(col.periodEnd)}). Remove one.` })
     } else seen.set(key, colName(col.idx))
   }
 
