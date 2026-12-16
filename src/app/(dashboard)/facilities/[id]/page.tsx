@@ -231,7 +231,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                   <details className="w-full rounded-md border">
                     <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Record an equity cure, waiver or reset</summary>
                     <div className="border-t p-3">
-                      <CureForm covenantId={v.covenant.id} testDates={pastDates} cureAllowed={v.covenant.equityCureAllowed} />
+                      <CureForm covenantId={v.covenant.id} testDates={pastDates} cureAllowed={v.covenant.equityCureAllowed} today={data.today} />
                     </div>
                   </details>
                 )}

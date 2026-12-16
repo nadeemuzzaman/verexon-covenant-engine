@@ -113,11 +113,11 @@ export function PeriodForm({ borrowers, initial }: { borrowers: BorrowerOpt[]; i
       </div>
       <div>
         <p className="mb-2 text-sm font-medium">Income and cash flow for the period <span className="font-normal text-muted-foreground">(US dollars, outflows as positive numbers)</span></p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{FLOW_FIELDS.map(box)}</div>
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">{FLOW_FIELDS.map(box)}</div>
       </div>
       <div>
         <p className="mb-2 text-sm font-medium">Balances at period end</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{BALANCE_FIELDS.map(box)}</div>
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3">{BALANCE_FIELDS.map(box)}</div>
       </div>
       <Button type="submit" disabled={pending}>
         {pending && <Loader2Icon className="size-4 animate-spin" />}

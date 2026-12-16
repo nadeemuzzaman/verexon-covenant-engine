@@ -3,7 +3,7 @@
 // reason and where to fix it; nothing here changes a figure.
 
 import { METRICS } from "./metrics"
-import { fieldLabel, monthIndex } from "./periods"
+import { fieldLabel, monthIndex, readableDate } from "./periods"
 import type { Covenant, DataIssue, FinancialField, FinancialPeriod } from "./types"
 
 const has = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v)
@@ -24,7 +24,7 @@ export function requiredFields(covenants: Pick<Covenant, "metric" | "active">[])
 export function checkPeriod(p: FinancialPeriod, all: FinancialPeriod[], required: FinancialField[]): DataIssue[] {
   const v = p.values
   const out: DataIssue[] = []
-  const where = `the period ending ${p.periodEnd}`
+  const where = `the period ending ${readableDate(p.periodEnd)}`
 
   for (const f of required) {
     if (!has(v[f])) {
@@ -104,7 +104,7 @@ export function checkPeriod(p: FinancialPeriod, all: FinancialPeriod[], required
           code: "implausible_jump",
           severity: "warning",
           field: f,
-          message: `${fieldLabel(f)} is more than three times the prior period (${prior.periodEnd}).`,
+          message: `${fieldLabel(f)} is more than three times the prior period (${readableDate(prior.periodEnd)}).`,
           fix: "Check for year-to-date figures entered as a single period, or a units mix-up (thousands versus full figures).",
         })
       }

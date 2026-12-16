@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { METRICS } from "@/lib/covenants/metrics"
 import { checkPeriod, requiredFields } from "@/lib/covenants/data-quality"
 import { parseCsv, parseInputSheet, type Cell, type ParsedPeriod } from "@/lib/covenants/parse"
-import { toMonthEnd } from "@/lib/covenants/periods"
+import { fieldLabel, readableDate, toMonthEnd } from "@/lib/covenants/periods"
 import { FINANCIAL_FIELDS, type DataIssue, type FinancialField, type FinancialPeriod, type MetricKey } from "@/lib/covenants/types"
 import { NO_SESSION, amount, date, dbMessage, longText, session, text, type ActionResult } from "@/lib/actions-util"
 import { toPeriod, todayIso } from "@/lib/data"
@@ -210,6 +210,7 @@ export async function saveCureAction(_prev: ActionResult | undefined, fd: FormDa
   const amt = amount(fd, "amount")
   const reset = amount(fd, "reset_threshold")
   if (kind === "equity_cure") {
+    if (toMonthEnd(testDate) > todayIso()) return { ok: false, message: "An equity cure can only be recorded for a test date that has passed. A waiver or threshold reset agreed in advance can be recorded now." }
     if (amt.error || !amt.value || amt.value <= 0) return { ok: false, message: "Enter the equity cure amount." }
     const { data: cov } = await s.db.from("cov_covenants").select("equity_cure_allowed, max_cures").eq("id", covenantId).maybeSingle()
     if (!cov?.equity_cure_allowed) return { ok: false, message: "This covenant doesn't allow equity cures. Edit the covenant first if the agreement does." }
@@ -217,6 +218,7 @@ export async function saveCureAction(_prev: ActionResult | undefined, fd: FormDa
     if ((count ?? 0) >= Number(cov.max_cures ?? 0)) return { ok: false, message: `All ${cov.max_cures} permitted equity cures have been used.` }
   }
   if (kind === "threshold_reset" && (reset.error || reset.value === null)) return { ok: false, message: "Enter the reset threshold." }
+  if (kind === "threshold_reset" && reset.value !== null && reset.value < 0) return { ok: false, message: "The reset threshold can't be negative." }
   const reference = text(fd, "reference", 200)
   if (kind !== "equity_cure" && !reference) return { ok: false, message: "Enter the reference (waiver letter or amendment) so the record can be traced." }
   const { error } = await s.db.from("cov_cures").insert({
@@ -275,7 +277,7 @@ export async function savePeriodAction(_prev: ActionResult | undefined, fd: Form
   const errors: string[] = []
   for (const f of FINANCIAL_FIELDS) {
     const r = amount(fd, f)
-    if (r.error) errors.push(`${f.replace(/_/g, " ")}: ${r.error}`)
+    if (r.error) errors.push(`${fieldLabel(f)}: ${r.error}`)
     values[f] = r.value
   }
   if (errors.length) return { ok: false, message: "Some figures aren't numbers. Nothing was saved.", details: errors }
@@ -350,7 +352,7 @@ async function storeParsed(
     return {
       ok: false,
       message: `${clashes.length} period${clashes.length === 1 ? " is" : "s are"} already stored. Tick "Replace existing periods" to overwrite ${clashes.length === 1 ? "it" : "them"}, or remove ${clashes.length === 1 ? "it" : "them"} from the file.`,
-      details: clashes.map((p) => `${p.periodMonths} months to ${p.periodEnd}`),
+      details: clashes.map((p) => `${p.periodMonths} months to ${readableDate(p.periodEnd)}`),
     }
   }
   const covs = await borrowerCovenants(s.db, borrowerId)
