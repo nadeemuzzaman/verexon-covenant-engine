@@ -1,5 +1,6 @@
 "use client"
 
+import { useFormSubmit } from "@/hooks/use-form-submit"
 import { useActionState } from "react"
 import Link from "next/link"
 import { Loader2Icon, MailIcon } from "lucide-react"
@@ -10,8 +11,9 @@ import { FormMessage } from "@/components/auth/form-message"
 
 export function ForgotPasswordForm() {
   const [state, formAction, pending] = useActionState(forgotPasswordAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(formAction, state)
   return (
-    <form action={formAction} className="space-y-4">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
       {state?.error && <FormMessage tone="error">{state.error}</FormMessage>}
       {state?.success && <FormMessage tone="success">{state.success}</FormMessage>}
       <div>

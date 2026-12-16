@@ -1,5 +1,6 @@
 "use client"
 
+import { useFormSubmit } from "@/hooks/use-form-submit"
 import { useActionState, useState } from "react"
 import Link from "next/link"
 import { Loader2Icon, MailIcon } from "lucide-react"
@@ -11,9 +12,10 @@ import { PasswordField } from "@/components/auth/password-field"
 
 export function SignInForm({ next, passwordReset, linkExpired, emailConfirmed = false }: { next: string; passwordReset: boolean; linkExpired: boolean; emailConfirmed?: boolean }) {
   const [state, formAction, pending] = useActionState(signInAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(formAction, state)
   return (
     <>
-    <form action={formAction} className="space-y-4">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
       <input type="hidden" name="next" value={next} />
       {emailConfirmed && !state?.error && <FormMessage tone="success">Your email is confirmed. Sign in to open your workspace.</FormMessage>}
       {passwordReset && !state?.error && <FormMessage tone="success">Password updated. Sign in with your new password.</FormMessage>}
@@ -52,8 +54,9 @@ export function SignInForm({ next, passwordReset, linkExpired, emailConfirmed = 
 
 export function ResendConfirmation({ email }: { email: string }) {
   const [state, formAction, pending] = useActionState(resendConfirmationAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(formAction, state)
   return (
-    <form action={formAction} className="mt-3 space-y-2">
+    <form ref={formRef} onSubmit={onSubmit} className="mt-3 space-y-2">
       <input type="hidden" name="email" value={email} />
       {state?.error && <FormMessage tone="error">{state.error}</FormMessage>}
       {state?.success && <FormMessage tone="success">{state.success}</FormMessage>}
@@ -69,6 +72,7 @@ export function ResendConfirmation({ email }: { email: string }) {
 function SignInLink({ next }: { next: string }) {
   const [open, setOpen] = useState(false)
   const [state, formAction, pending] = useActionState(signInLinkAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(formAction, state)
   if (!open) {
     return (
       <div className="mt-4 text-center">
@@ -79,7 +83,7 @@ function SignInLink({ next }: { next: string }) {
     )
   }
   return (
-    <form action={formAction} className="mt-4 space-y-3 rounded-lg border p-4">
+    <form ref={formRef} onSubmit={onSubmit} className="mt-4 space-y-3 rounded-lg border p-4">
       <input type="hidden" name="next" value={next} />
       <p className="text-sm font-medium">Sign in with an email link</p>
       {state?.error && <FormMessage tone="error">{state.error}</FormMessage>}

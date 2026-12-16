@@ -4,6 +4,9 @@ import { PageHeader } from "@/components/shared/page-header"
 import { EmptyPanel } from "@/components/shared/empty-panel"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { getActiveContext } from "@/lib/workspace"
+import { METRICS } from "@/lib/covenants/metrics"
+import { fmtDate } from "@/lib/covenants/format"
+import type { MetricKey } from "@/lib/covenants/types"
 
 export const metadata: Metadata = { title: "Activity" }
 
@@ -18,20 +21,51 @@ const ENTITY: Record<string, string> = {
 }
 const ACTION: Record<string, string> = { insert: "added", update: "changed", delete: "deleted" }
 
-function describeChanges(detail: unknown): string | null {
+const FIELD_LABEL: Record<string, string> = {
+  reviewed_by: "reviewed by", reviewed_at: "reviewed on", approved_by: "approved by", approved_at: "approved on",
+  prepared_by: "prepared by", prepared_at: "prepared on", review_note: "review note", first_test_date: "first test date",
+  equity_cure_allowed: "equity cure allowed", max_cures: "cures allowed", step_downs: "step-downs", watch_buffer_pct: "watch buffer (%)",
+  facility_type: "facility type", maturity_date: "maturity date", signed_date: "signed date", clause_reference: "clause",
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Turns a stored value into words a reader can check: names for people, dates for timestamps. */
+function readable(v: unknown, people: Map<string, string>): string {
+  if (v === null || v === undefined || v === "") return "blank"
+  if (typeof v === "boolean") return v ? "yes" : "no"
+  if (typeof v === "number") return v.toLocaleString("en-US")
+  if (typeof v === "string") {
+    if (UUID.test(v)) return people.get(v) ?? "a workspace member"
+    if (TIMESTAMP.test(v)) return new Date(v).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC"
+    if (DATE.test(v)) return fmtDate(v)
+    if (v in METRICS) return METRICS[v as MetricKey].name
+    return `"${v.replace(/_/g, " ")}"`
+  }
+  if (Array.isArray(v)) return v.length === 0 ? "none" : `${v.length} item${v.length === 1 ? "" : "s"}`
+  return "updated"
+}
+
+function describeChanges(detail: unknown, people: Map<string, string>): string | null {
   if (!detail || typeof detail !== "object") return null
-  const keys = Object.keys(detail as Record<string, unknown>).filter((k) => !["updated_at", "issues", "id", "client_id"].includes(k))
+  const keys = Object.keys(detail as Record<string, unknown>).filter((k) => !["updated_at", "issues", "id", "client_id", "fingerprint"].includes(k))
   if (keys.length === 0) return null
   const pretty = keys.slice(0, 6).map((k) => {
     const v = (detail as Record<string, { from?: unknown; to?: unknown }>)[k]
-    if (v && typeof v === "object" && "from" in v) {
-      const f = v.from === null ? "blank" : JSON.stringify(v.from)
-      const t = v.to === null ? "blank" : JSON.stringify(v.to)
-      return `${k.replace(/_/g, " ")}: ${f} to ${t}`
-    }
-    return k.replace(/_/g, " ")
+    const label = FIELD_LABEL[k] ?? k.replace(/_/g, " ")
+    if (v && typeof v === "object" && "from" in v) return `${label}: ${readable(v.from, people)} to ${readable(v.to, people)}`
+    return label
   })
   return pretty.join("; ") + (keys.length > 6 ? `; and ${keys.length - 6} more` : "")
+}
+
+function readableSummary(summary: unknown): string | null {
+  if (!summary) return null
+  const s = String(summary)
+  if (s in METRICS) return METRICS[s as MetricKey].name
+  if (DATE.test(s)) return fmtDate(s)
+  return s
 }
 
 export default async function Page() {
@@ -39,6 +73,9 @@ export default async function Page() {
   const db = await createSupabaseServerClient()
   const { data, error } = db ? await db.from("cov_activity").select("*").order("created_at", { ascending: false }).limit(500) : { data: null, error: null }
   const items = (data ?? []) as Record<string, unknown>[]
+  // People appear by email: every member who has made a change is in the log itself.
+  const people = new Map<string, string>()
+  for (const it of items) if (it.actor && it.actor_email) people.set(String(it.actor), String(it.actor_email))
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 pt-0 md:p-6 md:pt-0">
       <PageHeader
@@ -53,13 +90,14 @@ export default async function Page() {
         <Card className="py-0">
           <CardContent className="divide-y p-0">
             {items.map((it) => {
-              const changes = it.action === "update" ? describeChanges(it.detail) : null
+              const changes = it.action === "update" ? describeChanges(it.detail, people) : null
+              const summary = readableSummary(it.summary)
               return (
                 <div key={String(it.id)} className="flex flex-col gap-0.5 px-4 py-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="text-sm font-medium">
                       {ENTITY[String(it.entity)] ?? String(it.entity)} {ACTION[String(it.action)] ?? String(it.action)}
-                      {it.summary ? <span className="font-normal text-muted-foreground">: {String(it.summary)}</span> : null}
+                      {summary ? <span className="font-normal text-muted-foreground">: {summary}</span> : null}
                     </p>
                     <time className="text-xs tabular-nums text-muted-foreground" dateTime={String(it.created_at)}>
                       {new Date(String(it.created_at)).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC

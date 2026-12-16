@@ -30,9 +30,18 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const options = data.facilities
     .filter((f) => f.status !== "repaid")
     .map((f) => {
-      const dates = new Set<string>()
-      for (const v of data.views.filter((x) => x.facility.id === f.id)) for (const r of v.results) if (r.testDate <= data.today && r.value !== null && !r.projected) dates.add(r.testDate)
-      return { id: f.id, name: f.name, dates: [...dates].sort().reverse() }
+      // A date is offered only when every covenant tested on it has an actual
+      // result, because the certificate must cover the whole facility.
+      const ready = new Map<string, boolean>()
+      for (const v of data.views.filter((x) => x.facility.id === f.id)) {
+        for (const r of v.results) {
+          if (r.testDate > data.today) continue
+          const ok = r.value !== null && !r.projected && r.status !== "not_available" && r.status !== "upcoming"
+          ready.set(r.testDate, (ready.get(r.testDate) ?? true) && ok)
+        }
+      }
+      const dates = [...ready].filter(([, ok]) => ok).map(([d]) => d)
+      return { id: f.id, name: f.name, dates: dates.sort().reverse() }
     })
 
   return (
