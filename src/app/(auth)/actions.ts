@@ -138,3 +138,29 @@ export async function signOutAction() {
   if (supabase) await supabase.auth.signOut()
   redirect("/sign-in")
 }
+
+/**
+ * Sign-in by emailed link, for existing accounts only (no account is created
+ * here). The answer is the same whether or not the address has an account,
+ * so the form can't be used to find out who has one.
+ */
+export async function signInLinkAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase()
+  if (!EMAIL_RE.test(email) || email.length > 254) return { error: "Enter a valid work email.", values: { email } }
+  if (!isEmailAllowed(email)) return { error: "This account doesn't have access to this workspace.", values: { email } }
+  const supabase = await createSupabaseServerClient()
+  if (!supabase) return { error: NOT_CONFIGURED }
+  const origin = await siteOrigin()
+  const next = safeNext(formData.get("next"))
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false, emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}` },
+  })
+  if (error && (error.code === "over_email_send_rate_limit" || error.status === 429)) {
+    return { error: "Please wait a minute before asking for another link.", values: { email } }
+  }
+  if (error && error.code !== "otp_disabled" && error.code !== "user_not_found") {
+    console.error("[covenant-engine][auth] sign-in link failed:", error.code, error.message)
+  }
+  return { success: "If that email has a workspace, a sign-in link is on its way. Open it in this browser." }
+}
