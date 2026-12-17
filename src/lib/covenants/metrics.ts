@@ -7,8 +7,9 @@
 // shown next to the result. The calculation here is the standard one; where
 // the agreement differs, the user records the difference and an adjustment.
 
+import { ebitdaBridge, nettableCash } from "./ebitda"
 import { ltm, pointBalance, selectLtmPeriods } from "./periods"
-import type { BalanceField, Component, FinancialPeriod, FlowField, MetricKey, Operator } from "./types"
+import type { BalanceField, Component, EbitdaDefinition, FinancialPeriod, FlowField, MetricKey, Operator } from "./types"
 
 export type MetricKind = "ratio" | "amount"
 
@@ -239,6 +240,8 @@ type Ctx = {
   testDate: string
   threshold: number
   cure: { target: MetricDef["cureTarget"]; amount: number } | null
+  /** The agreement's own EBITDA definition, when recorded (F12). */
+  definition?: EbitdaDefinition | null
 }
 
 function finish(partial: Partial<MetricComputation>): MetricComputation {
@@ -301,20 +304,17 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
   if (missing) return finish({ missing, notes, periodIds, projected })
 
   const cureAmt = ctx.cure?.amount ?? 0
-  const ebitdaReported = flows.ebitda ?? 0
-  const addbacks = flows.ebitda_addbacks ?? 0
-  let ebitda = ebitdaReported + addbacks
+  let ebitda = 0
   if (def.flows.includes("ebitda")) {
-    components.push({ label: "LTM EBITDA (reported)", value: ebitdaReported, field: "ebitda", basis: "ltm" })
-    components.push({ label: "Permitted adjustments", value: addbacks, field: "ebitda_addbacks", basis: "ltm" })
+    const bridge = ebitdaBridge(selectLtmPeriods(ctx.periods, ctx.testDate).chosen, flows.ebitda ?? 0, ctx.definition)
+    components.push(...bridge.components)
+    notes.push(...bridge.notes)
+    ebitda = bridge.reported + bridge.adjustments
     if (ctx.cure?.target === "ebitda" && cureAmt) {
       components.push({ label: "Equity cure (deemed EBITDA)", value: cureAmt })
       ebitda += cureAmt
     }
     components.push({ label: "LTM adjusted EBITDA", value: ebitda })
-    if (ebitdaReported > 0 && addbacks / ebitdaReported > 0.25) {
-      notes.push(`Adjustments are ${Math.round((addbacks / ebitdaReported) * 100)}% of reported EBITDA. Many facilities cap them at 15% to 25%.`)
-    }
   }
 
   const t = ctx.threshold
@@ -322,12 +322,15 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
     case "net_leverage":
     case "total_leverage": {
       const debt = balances.total_debt ?? 0
-      const cash = def.key === "net_leverage" ? (balances.cash ?? 0) : 0
+      const heldCash = def.key === "net_leverage" ? (balances.cash ?? 0) : 0
+      const netting = nettableCash(heldCash, ctx.definition)
+      const cash = netting.cash
       const netDebt = debt - cash
       components.unshift({ label: "Total debt", value: debt, field: "total_debt", basis: "point" })
       if (def.key === "net_leverage") {
-        components.splice(1, 0, { label: "Cash", value: cash, field: "cash", basis: "point" })
+        components.splice(1, 0, { label: netting.capped ? "Cash (netting capped by the agreement)" : "Cash", value: cash, field: "cash", basis: "point" })
         components.splice(2, 0, { label: "Net debt", value: netDebt })
+        if (netting.capped) notes.push(`Cash held is $${Math.round(heldCash).toLocaleString("en-US")}; the agreement lets only $${Math.round(cash).toLocaleString("en-US")} be netted against debt.`)
       }
       if (netDebt <= 0) {
         return finish({ value: 0, components, notes: [...notes, "Cash exceeds debt, so net debt is nil."], periodIds, forcedPass: "No net debt.", projected })

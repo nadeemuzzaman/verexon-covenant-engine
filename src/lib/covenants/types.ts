@@ -53,6 +53,50 @@ export type FinancialPeriod = {
   source: "manual" | "upload" | "cfo_suite" | "sample"
   issues: DataIssue[]
   reviewedAt: string | null
+  /** Itemised EBITDA adjustments recorded against this period (F12). */
+  adjustments?: Adjustment[]
+}
+
+/** Kinds of EBITDA adjustment that facility agreements treat differently. */
+export const ADJUSTMENT_CATEGORIES = [
+  "restructuring",
+  "transaction_costs",
+  "one_off_items",
+  "non_cash_items",
+  "run_rate_synergies",
+  "pro_forma_acquisitions",
+  "other",
+] as const
+export type AdjustmentCategory = (typeof ADJUSTMENT_CATEGORIES)[number]
+
+export type Adjustment = {
+  id: string
+  periodId: string
+  category: AdjustmentCategory
+  /** Positive adds to EBITDA, negative deducts (for example a one-off gain). */
+  amount: number
+  description: string
+  evidence: string | null
+}
+
+export type CategoryRule = { allowed: boolean; capPct: number | null; capAmount: number | null }
+
+/** An agreement's own EBITDA definition: which adjustments count and how far (F12). */
+export type EbitdaDefinition = {
+  id: string
+  facilityId: string
+  name: string
+  clauseReference: string | null
+  text: string | null
+  /** Overall cap on positive adjustments, as a percent. */
+  capPct: number | null
+  /** reported: percent of EBITDA before adjustments; adjusted: percent of EBITDA after them. */
+  capBasis: "reported" | "adjusted"
+  /** Overall cap on positive adjustments over the twelve months, in dollars. */
+  capAmount: number | null
+  categoryRules: Partial<Record<AdjustmentCategory, CategoryRule>>
+  /** Most cash that may be netted against debt in net leverage. */
+  cashNettingCap: number | null
 }
 
 export type StepDown = { effectiveFrom: string; threshold: number }
@@ -73,6 +117,10 @@ export type Covenant = {
   definition: string | null
   clauseReference: string | null
   active: boolean
+  /** The agreement's EBITDA definition this covenant uses, if one is recorded. */
+  definitionId?: string | null
+  /** Resolved by the data layer from definitionId. */
+  ebitdaDefinition?: EbitdaDefinition | null
 }
 
 export type CureKind = "equity_cure" | "waiver" | "threshold_reset"
