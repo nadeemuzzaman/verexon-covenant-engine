@@ -1,14 +1,11 @@
 import { cn } from "@/lib/utils"
 
-/** The Verexon mark: a gold tile with an ascending ledger line. */
+/** The Verexon Consultancy logo mark, on a white tile so it reads on light and dark backgrounds. */
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex aspect-square shrink-0 items-center justify-center rounded-lg bg-[#c8a55a] text-[#0a0d12]", className)}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="size-[55%]" aria-hidden>
-        <path d="M4 19h16" />
-        <path d="M5 15.5 10 10l3.5 3L19 6.5" />
-        <path d="M15 6.5h4v4" />
-      </svg>
+    <span className={cn("inline-flex aspect-square shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-[3px] ring-1 ring-black/5", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- small static logo, no optimisation needed */}
+      <img src="/brand/verexon-mark.png" alt="Verexon Consultancy" className="size-full object-contain" />
     </span>
   )
 }
