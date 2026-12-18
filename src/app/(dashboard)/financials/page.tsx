@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = { title: "Financial inputs" }
 
-const SOURCE = { manual: "Entered", upload: "Uploaded", cfo_suite: "CFO Suite", sample: "Sample" }
+const SOURCE = { manual: "Entered", upload: "Uploaded", cfo_suite: "CFO Suite", sample: "Sample", forecast: "Forecast" }
 
 export default async function FinancialsPage({ searchParams }: { searchParams: Promise<{ borrower?: string }> }) {
   const [{ borrower: wanted }, data] = await Promise.all([searchParams, getWorkspaceData()])

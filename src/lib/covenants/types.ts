@@ -50,7 +50,7 @@ export type FinancialPeriod = {
   periodMonths: 1 | 3 | 6 | 12
   isProjection: boolean
   values: Partial<Record<FinancialField, number | null>>
-  source: "manual" | "upload" | "cfo_suite" | "sample"
+  source: "manual" | "upload" | "cfo_suite" | "sample" | "forecast"
   issues: DataIssue[]
   reviewedAt: string | null
   /** Itemised EBITDA adjustments recorded against this period (F12). */

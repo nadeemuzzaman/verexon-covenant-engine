@@ -7,7 +7,11 @@
 // security-definer functions in migration cov_0003 decide what is allowed.
 
 import { revalidatePath } from "next/cache"
-import { NO_SESSION, amount, dbMessage, longText, session, text, type ActionResult } from "@/lib/actions-util"
+import { redirect } from "next/navigation"
+import { buildCertificate } from "@/lib/certificates"
+import { DRIVER_KEYS, readDrivers, validateDrivers, type Drivers } from "@/lib/covenants/forecast"
+import { runForecast } from "@/lib/forecast-run"
+import { NO_SESSION, amount, date, dbMessage, longText, session, text, type ActionResult } from "@/lib/actions-util"
 import { ADJUSTMENT_CATEGORIES, type AdjustmentCategory } from "@/lib/covenants/types"
 import { ADJUSTMENT_LABEL } from "@/lib/covenants/ebitda"
 import { canManage } from "@/lib/workspace"
@@ -192,4 +196,126 @@ export async function lenderDecideAction(_prev: ActionResult | undefined, fd: Fo
   if (error) return { ok: false, message: dbMessage(error) }
   refresh()
   return { ok: true, message: decision === "accepted" ? "Certificate accepted. The borrower sees your acceptance." : "Certificate returned to the borrower with your reason." }
+}
+
+// ---------------------------------------------------------------------------
+// F13: forecast scenarios, forward certificates, projected periods
+// ---------------------------------------------------------------------------
+
+function forecastUrl(borrowerId: string, facilityId: string | null, scenario: string) {
+  const q = new URLSearchParams({ borrower: borrowerId, scenario })
+  if (facilityId) q.set("facility", facilityId)
+  return `/forecast?${q.toString()}`
+}
+
+export async function saveScenarioAction(_prev: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
+  const s = await session()
+  if (!s) return NO_SESSION
+  const borrowerId = text(fd, "borrower_id", 40)
+  const facilityId = text(fd, "facility_id", 40)
+  const name = text(fd, "name", 80)
+  if (!borrowerId) return { ok: false, message: "Choose the borrower." }
+  if (!name) return { ok: false, message: "Name the scenario, for example Lender downside." }
+  const raw: Record<string, number> = {}
+  for (const k of DRIVER_KEYS) {
+    const a = amount(fd, k)
+    if (a.error || a.value === null) return { ok: false, message: "Enter every driver as a number." }
+    raw[k] = a.value
+  }
+  const drivers = readDrivers(raw, raw as unknown as Drivers)
+  const problems = validateDrivers(drivers)
+  if (problems.length) return { ok: false, message: "Check the drivers.", details: problems }
+  const { data, error } = await s.db.from("cov_scenarios").insert({ borrower_id: borrowerId, name, drivers }).select("id").single()
+  if (error) return { ok: false, message: dbMessage(error) }
+  refresh()
+  redirect(forecastUrl(borrowerId, facilityId, String(data.id)))
+}
+
+export async function deleteScenarioAction(id: string, borrowerId: string, facilityId: string | null): Promise<ActionResult> {
+  const s = await session()
+  if (!s) return NO_SESSION
+  const { error } = await s.db.from("cov_scenarios").delete().eq("id", id)
+  if (error) return { ok: false, message: dbMessage(error) }
+  refresh()
+  redirect(forecastUrl(borrowerId, facilityId, "base"))
+}
+
+export async function prepareForwardCertificateAction(_prev: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
+  const s = await session()
+  if (!s) return NO_SESSION
+  const borrowerId = text(fd, "borrower_id", 40)
+  const facilityId = text(fd, "facility_id", 40)
+  const scenario = text(fd, "scenario", 40) ?? "base"
+  const testDate = date(fd, "test_date")
+  if (!borrowerId || !facilityId || !testDate) return { ok: false, message: "Choose the facility and the forecast test date." }
+  const run = await runForecast(borrowerId, scenario)
+  if ("error" in run) return { ok: false, message: run.error }
+  const built = await buildCertificate(facilityId, testDate, {
+    periods: run.periods,
+    scenario: run.scenarioName,
+    drivers: run.drivers as unknown as Record<string, number>,
+    note: run.scenarioNote,
+  })
+  if (!built) return { ok: false, message: "That facility wasn't found." }
+  if (built.snapshot.results.length === 0) return { ok: false, message: "This facility has no active covenants." }
+  if (!built.allAvailable) return { ok: false, message: "Some covenants can't be calculated on that date from the forecast.", details: built.snapshot.results.filter((r) => r.value === null && !r.notes.some((n) => n.startsWith("No "))).map((r) => `${r.label}: ${r.notes[0] ?? "inputs missing"}`) }
+  // One live forward certificate per facility and date: a new run replaces the earlier draft.
+  await s.db.from("cov_certificates").delete().eq("facility_id", facilityId).eq("test_date", testDate).eq("kind", "forecast").eq("status", "draft")
+  const { data, error } = await s.db
+    .from("cov_certificates")
+    .insert({ facility_id: facilityId, test_date: testDate, kind: "forecast", snapshot: built.snapshot, inputs_hash: built.fingerprint, prepared_by: s.ctx.user.id })
+    .select("id")
+    .single()
+  if (error) return { ok: false, message: dbMessage(error) }
+  refresh()
+  redirect(`/certificates/${data.id}`)
+}
+
+export async function applyForecastAction(_prev: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
+  const s = await session()
+  if (!s) return NO_SESSION
+  const borrowerId = text(fd, "borrower_id", 40)
+  const scenario = text(fd, "scenario", 40) ?? "base"
+  if (!borrowerId) return { ok: false, message: "Choose the borrower." }
+  const run = await runForecast(borrowerId, scenario)
+  if ("error" in run) return { ok: false, message: run.error }
+  const { data: existing, error: readErr } = await s.db.from("cov_financials").select("id, period_end, period_months, source").eq("borrower_id", borrowerId).gt("period_end", run.base.lastActual)
+  if (readErr) return { ok: false, message: dbMessage(readErr) }
+  const rows = existing ?? []
+  const keep = new Set(run.forecast.map((p) => p.periodEnd))
+  // Earlier forecast rows that this run doesn't cover are removed; projections entered by hand are never touched.
+  const stale = rows.filter((r) => r.source === "forecast" && !keep.has(String(r.period_end))).map((r) => String(r.id))
+  if (stale.length) {
+    const { error } = await s.db.from("cov_financials").delete().in("id", stale)
+    if (error) return { ok: false, message: dbMessage(error) }
+  }
+  const skipped: string[] = []
+  let written = 0
+  for (const p of run.forecast) {
+    const clash = rows.find((r) => String(r.period_end) === p.periodEnd)
+    if (clash && clash.source !== "forecast") {
+      skipped.push(p.periodEnd)
+      continue
+    }
+    const row = {
+      borrower_id: borrowerId,
+      period_end: p.periodEnd,
+      period_months: 3,
+      is_projection: true,
+      source: "forecast",
+      source_detail: `Scenario: ${run.scenarioName}`.slice(0, 200),
+      ...p.values,
+    }
+    const res = clash
+      ? await s.db.from("cov_financials").update(row).eq("id", String(clash.id))
+      : await s.db.from("cov_financials").insert(row)
+    if (res.error) return { ok: false, message: dbMessage(res.error) }
+    written++
+  }
+  refresh()
+  return {
+    ok: true,
+    message: `${written} projected quarter${written === 1 ? "" : "s"} saved from ${run.scenarioName}. The test calendar and overview now show these projections.`,
+    details: skipped.length ? [`Kept your own projections for ${skipped.join(", ")}; the forecast did not overwrite them.`] : undefined,
+  }
 }

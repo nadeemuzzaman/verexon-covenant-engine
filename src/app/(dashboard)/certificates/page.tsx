@@ -86,10 +86,18 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
                       </TableCell>
                       <TableCell className="tabular-nums">{fmtDate(c.testDate)}</TableCell>
                       <TableCell className={breaches ? "text-negative" : "text-positive"}>
-                        {breaches ? `${breaches} breach${breaches === 1 ? "" : "es"}` : `All ${c.snapshot.results.length} compliant`}
+                        {c.kind === "forecast" ? "Forecast: " : ""}
+                        {breaches ? `${breaches} breach${breaches === 1 ? "" : "es"}${c.kind === "forecast" ? " projected" : ""}` : `All ${c.snapshot.results.length} compliant`}
                       </TableCell>
-                      <TableCell>
-                        <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium capitalize", STATUS_STYLE[c.status])}>{c.status}</span>
+                      <TableCell className="space-x-1.5">
+                        {c.kind === "forecast" ? (
+                          <span className="rounded-full border px-2 py-0.5 text-xs font-medium">Forward certificate</span>
+                        ) : (
+                          <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium capitalize", STATUS_STYLE[c.status])}>{c.status}</span>
+                        )}
+                        {c.lenderStatus === "pending" && <span className="text-xs text-muted-foreground">sent to lender</span>}
+                        {c.lenderStatus === "accepted" && <span className="text-xs text-positive">accepted by lender</span>}
+                        {c.lenderStatus === "returned" && <span className="text-xs text-negative">returned by lender</span>}
                       </TableCell>
                       <TableCell className="pr-6 tabular-nums text-muted-foreground">{fmtDate(c.preparedAt.slice(0, 10))}</TableCell>
                     </TableRow>
