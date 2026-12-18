@@ -98,7 +98,7 @@ export function runTest(
     operator: def.operator,
   }
 
-  const raw = computeMetric(def, { periods, testDate, threshold, cure: null })
+  const raw = computeMetric(def, { periods, testDate, threshold, cure: null, definition: cov.ebitdaDefinition })
   const isFuture = testDate > opts.today
   const notes = [...raw.notes]
   if (reset) notes.push(`Threshold reset to ${threshold} for this test${reset.reference ? ` (${reset.reference})` : ""}.`)
@@ -129,7 +129,7 @@ export function runTest(
   let cureApplied: TestResult["cureApplied"] = null
 
   if (!outcome.ok && equityCure && def.cureTarget && equityCure.amount) {
-    const cured = computeMetric(def, { periods, testDate, threshold, cure: { target: def.cureTarget, amount: equityCure.amount } })
+    const cured = computeMetric(def, { periods, testDate, threshold, cure: { target: def.cureTarget, amount: equityCure.amount }, definition: cov.ebitdaDefinition })
     const cOutcome = evaluate(cured)
     cureApplied = { kind: "equity_cure", amount: equityCure.amount, reference: equityCure.reference }
     if (cOutcome.ok) {

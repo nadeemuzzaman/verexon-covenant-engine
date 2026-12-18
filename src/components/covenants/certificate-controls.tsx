@@ -44,7 +44,7 @@ export function PrepareCertificateForm({ facilities, preselect }: { facilities: 
   )
 }
 
-export function CertificateWorkflow({ id, status, canApprove, changed }: { id: string; status: string; canApprove: boolean; changed: boolean }) {
+export function CertificateWorkflow({ id, status, canApprove, changed, forecast = false }: { id: string; status: string; canApprove: boolean; changed: boolean; forecast?: boolean }) {
   const [note, setNote] = useState("")
   const [result, setResult] = useState<ActionResult | null>(null)
   const [pending, start] = useTransition()
@@ -62,7 +62,7 @@ export function CertificateWorkflow({ id, status, canApprove, changed }: { id: s
     })
   return (
     <div className="space-y-3">
-      {status !== "withdrawn" && status !== "approved" && (
+      {!forecast && status !== "withdrawn" && status !== "approved" && (
         <Field label="Note for the record (optional)" htmlFor="cw-note">
           <Input id="cw-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="e.g. Agreed to signed management accounts" />
         </Field>
@@ -71,7 +71,7 @@ export function CertificateWorkflow({ id, status, canApprove, changed }: { id: s
         <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
           <PrinterIcon className="size-3.5" /> Print or save as PDF
         </Button>
-        {status === "draft" && (
+        {status === "draft" && !forecast && (
           <Button type="button" size="sm" disabled={pending || changed} onClick={() => run(() => transitionCertificateAction(id, "reviewed", note))}>
             {pending ? <Loader2Icon className="size-3.5 animate-spin" /> : <CheckIcon className="size-3.5" />} Mark as reviewed
           </Button>

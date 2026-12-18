@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = { title: "Financial inputs" }
 
-const SOURCE = { manual: "Entered", upload: "Uploaded", cfo_suite: "CFO Suite", sample: "Sample" }
+const SOURCE = { manual: "Entered", upload: "Uploaded", cfo_suite: "CFO Suite", sample: "Sample", forecast: "Forecast" }
 
 export default async function FinancialsPage({ searchParams }: { searchParams: Promise<{ borrower?: string }> }) {
   const [{ borrower: wanted }, data] = await Promise.all([searchParams, getWorkspaceData()])
@@ -158,6 +158,20 @@ export default async function FinancialsPage({ searchParams }: { searchParams: P
                       })}
                     </tr>
                   ))}
+                  <tr>
+                    <td className="sticky left-0 z-10 bg-card px-4 py-1.5 text-muted-foreground">Itemised EBITDA adjustments</td>
+                    {periods.map((p) => {
+                      const items = p.adjustments ?? []
+                      const total = items.reduce((sum, a) => sum + a.amount, 0)
+                      return (
+                        <td key={p.id} className={cn("px-3 py-1.5 text-right tabular-nums", p.isProjection && "bg-chart-1/5")}>
+                          <Link href={`/financials/${p.id}#adjustments`} className="underline-offset-2 hover:underline">
+                            {items.length ? `${money.fmtCurrency(total)} (${items.length})` : <span className="text-muted-foreground/60">add</span>}
+                          </Link>
+                        </td>
+                      )
+                    })}
+                  </tr>
                   <tr>
                     <td className="sticky left-0 z-10 bg-card px-4 py-2" />
                     {periods.map((p) => (

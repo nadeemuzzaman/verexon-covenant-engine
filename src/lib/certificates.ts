@@ -8,20 +8,28 @@ import { runTest } from "@/lib/covenants/engine"
 import { covenantTitle } from "@/lib/covenants/format"
 import { getWorkspaceData, type CertificateSnapshot } from "@/lib/data"
 import { effectiveWatchBuffer } from "@/lib/workspace"
+import type { FinancialPeriod } from "@/lib/covenants/types"
 
 export function hashInputs(payload: unknown): string {
   return createHash("sha256").update(JSON.stringify(payload)).digest("hex")
 }
 
-/** Builds the certificate snapshot and the fingerprint of every input behind it. */
-export async function buildCertificate(facilityId: string, testDate: string) {
+/**
+ * Builds the certificate snapshot and the fingerprint of every input behind it.
+ * A forward certificate passes the forecast periods and the scenario in `forecast`.
+ */
+export async function buildCertificate(
+  facilityId: string,
+  testDate: string,
+  forecast?: { periods: FinancialPeriod[]; scenario: string; drivers: Record<string, number>; note: string },
+) {
   const data = await getWorkspaceData()
   if (!data) return null
   const facility = data.facilities.find((f) => f.id === facilityId)
   if (!facility) return null
   const borrower = data.borrowers.find((b) => b.id === facility.borrowerId)
   const covenants = data.covenants.filter((c) => c.facilityId === facilityId && c.active)
-  const periods = data.periods.filter((p) => p.borrowerId === facility.borrowerId)
+  const periods: FinancialPeriod[] = forecast ? forecast.periods : data.periods.filter((p) => p.borrowerId === facility.borrowerId)
   const buffer = effectiveWatchBuffer(data.ctx)
   const results = covenants.map((c) => {
     const r = runTest(c, testDate, periods, data.cures, { today: data.today, defaultWatchBufferPct: buffer })
@@ -34,16 +42,18 @@ export async function buildCertificate(facilityId: string, testDate: string) {
     facility: { name: facility.name, lender: facility.lender, borrower: borrower?.name ?? "", commitment: facility.commitment, outstanding: facility.outstanding },
     testDate,
     results,
-    periods: used.map((p) => ({ id: p.id, periodEnd: p.periodEnd, periodMonths: p.periodMonths, isProjection: p.isProjection, source: p.source, values: p.values })),
+    periods: used.map((p) => ({ id: p.id, periodEnd: p.periodEnd, periodMonths: p.periodMonths, isProjection: p.isProjection, source: p.source, values: p.values, adjustments: p.adjustments ?? [] })),
     openIssues,
     preparedFor: data.ctx.clientName,
     disclaimer: data.ctx.app.certificateDisclaimer,
     signatory: { name: data.ctx.signatoryName, title: data.ctx.signatoryTitle },
+    ...(forecast ? { forecast: { scenario: forecast.scenario, drivers: forecast.drivers, note: forecast.note } } : {}),
   }
   const fingerprint = hashInputs({
     covenants: covenants.map((c) => ({ ...c })),
     cures: data.cures.filter((k) => covenants.some((c) => c.id === k.covenantId) && k.testDate === testDate),
-    periods: used.map((p) => ({ id: p.id, end: p.periodEnd, m: p.periodMonths, v: p.values, proj: p.isProjection })),
+    periods: used.map((p) => ({ id: p.id, end: p.periodEnd, m: p.periodMonths, v: p.values, proj: p.isProjection, adj: p.adjustments ?? [] })),
+    ...(forecast ? { scenario: forecast.scenario, drivers: forecast.drivers } : {}),
   })
   return { snapshot, fingerprint, data, usedProjection: used.some((p) => p.isProjection), allAvailable: results.every((r) => r.status !== "not_available" && r.status !== "upcoming") }
 }
