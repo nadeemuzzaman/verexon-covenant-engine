@@ -7,6 +7,8 @@ import {
   CalendarClockIcon,
   FileCheck2Icon,
   HistoryIcon,
+  HandshakeIcon,
+  TrendingUpIcon,
   LandmarkIcon,
   LayoutDashboardIcon,
   SettingsIcon,
@@ -21,6 +23,8 @@ export function navFor(perspective: "borrower" | "lender") {
       { title: perspective === "lender" ? "Portfolio overview" : "Overview", url: "/dashboard", icon: <LayoutDashboardIcon />, keywords: "home summary headroom breach watch" },
       { title: "Test calendar", url: "/tests", icon: <CalendarClockIcon />, keywords: "schedule due dates results history" },
       { title: "Compliance certificates", url: "/certificates", icon: <FileCheck2Icon />, keywords: "certificate sign off approve print lender" },
+      { title: "Forward headroom", url: "/forecast", icon: <TrendingUpIcon />, keywords: "forecast scenario projection downside headroom forward certificate" },
+      { title: "Shared with me", url: "/shared", icon: <HandshakeIcon />, keywords: "lender shared workspace invitation submitted certificates accept return" },
     ],
     setup: [
       ...(perspective === "lender" ? [{ title: "Borrowers", url: "/borrowers", icon: <Building2Icon />, keywords: "companies portfolio" }] : []),
