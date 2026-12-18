@@ -4,7 +4,7 @@ import { runTest } from "./engine"
 import type { Adjustment, Covenant, EbitdaDefinition, FinancialPeriod } from "./types"
 
 let n = 0
-function q(periodEnd: string, values: FinancialPeriod["values"], adjustments: Omit<Adjustment, "id" | "periodId">[] = []): FinancialPeriod {
+function q(periodEnd: string, values: FinancialPeriod["values"], adjustments: Omit<Adjustment, "id" | "periodId" | "evidence">[] = []): FinancialPeriod {
   const id = `p${++n}`
   return {
     id, borrowerId: "b", periodEnd, periodMonths: 3, isProjection: false, values, source: "manual", issues: [], reviewedAt: null,

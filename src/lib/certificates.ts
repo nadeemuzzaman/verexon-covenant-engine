@@ -34,7 +34,7 @@ export async function buildCertificate(facilityId: string, testDate: string) {
     facility: { name: facility.name, lender: facility.lender, borrower: borrower?.name ?? "", commitment: facility.commitment, outstanding: facility.outstanding },
     testDate,
     results,
-    periods: used.map((p) => ({ id: p.id, periodEnd: p.periodEnd, periodMonths: p.periodMonths, isProjection: p.isProjection, source: p.source, values: p.values })),
+    periods: used.map((p) => ({ id: p.id, periodEnd: p.periodEnd, periodMonths: p.periodMonths, isProjection: p.isProjection, source: p.source, values: p.values, adjustments: p.adjustments ?? [] })),
     openIssues,
     preparedFor: data.ctx.clientName,
     disclaimer: data.ctx.app.certificateDisclaimer,
@@ -43,7 +43,7 @@ export async function buildCertificate(facilityId: string, testDate: string) {
   const fingerprint = hashInputs({
     covenants: covenants.map((c) => ({ ...c })),
     cures: data.cures.filter((k) => covenants.some((c) => c.id === k.covenantId) && k.testDate === testDate),
-    periods: used.map((p) => ({ id: p.id, end: p.periodEnd, m: p.periodMonths, v: p.values, proj: p.isProjection })),
+    periods: used.map((p) => ({ id: p.id, end: p.periodEnd, m: p.periodMonths, v: p.values, proj: p.isProjection, adj: p.adjustments ?? [] })),
   })
   return { snapshot, fingerprint, data, usedProjection: used.some((p) => p.isProjection), allAvailable: results.every((r) => r.status !== "not_available" && r.status !== "upcoming") }
 }

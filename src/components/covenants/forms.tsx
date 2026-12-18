@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { saveBorrowerAction, saveCovenantAction, saveCureAction, saveFacilityAction } from "@/app/(dashboard)/actions"
 import { METRIC_LIST, METRICS } from "@/lib/covenants/metrics"
-import type { Covenant, MetricKey } from "@/lib/covenants/types"
+import type { Covenant, EbitdaDefinition, MetricKey } from "@/lib/covenants/types"
 import type { Borrower, Facility } from "@/lib/data"
 import { FACILITY_TYPE_LABEL } from "@/lib/facility-labels"
 import { Field, FormResult, selectCls, textareaCls } from "./form-result"
@@ -104,7 +104,7 @@ export function FacilityForm({ facility, borrowers, perspective }: { facility?: 
   )
 }
 
-export function CovenantForm({ facilityId, covenant, defaultBuffer }: { facilityId: string; covenant?: Covenant; defaultBuffer: number }) {
+export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions = [] }: { facilityId: string; covenant?: Covenant; defaultBuffer: number; definitions?: EbitdaDefinition[] }) {
   const [state, action, pending] = useActionState(saveCovenantAction, undefined)
   const [formRef, onSubmit] = useFormSubmit(action, state)
   const [metric, setMetric] = useState<MetricKey>(covenant?.metric ?? "net_leverage")
@@ -149,6 +149,20 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer }: { facility
           <Input id="c-clause" name="clause_reference" defaultValue={covenant?.clauseReference ?? ""} maxLength={120} placeholder="e.g. Clause 22.2(a)" />
         </Field>
       </div>
+      {def.flows.includes("ebitda") || metric === "net_leverage" ? (
+        <Field
+          label="EBITDA definition"
+          htmlFor="c-ebitda-def"
+          hint={definitions.length ? "The agreement's definition decides which add-backs count and how far." : "Add the agreement's EBITDA definition on this page to apply its add-back caps."}
+        >
+          <select id="c-ebitda-def" name="definition_id" className={selectCls} defaultValue={covenant?.definitionId ?? ""}>
+            <option value="">Standard calculation (no caps)</option>
+            {definitions.map((d) => (
+              <option key={d.id} value={d.id}>{d.name}{d.clauseReference ? ` (${d.clauseReference})` : ""}</option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Step-downs" htmlFor="c-steps" hint='One per line: the date the new threshold applies from, then the threshold. Example: "2027-06-30, 3.0".'>
           <textarea

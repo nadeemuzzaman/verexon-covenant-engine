@@ -179,6 +179,7 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
     definition: longText(fd, "definition", 4000),
     clause_reference: text(fd, "clause_reference", 120),
     active: fd.get("active") !== "off",
+    definition_id: text(fd, "definition_id", 40),
   }
   const { error } = id ? await s.db.from("cov_covenants").update(row).eq("id", id) : await s.db.from("cov_covenants").insert(row)
   if (error) return { ok: false, message: dbMessage(error) }

@@ -8,8 +8,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { getActiveContext, effectiveWatchBuffer, type WorkspaceContext } from "@/lib/workspace"
 import { STATUS_RANK, currentTest, nextTestDate, projectedConcern, runCovenant } from "@/lib/covenants/engine"
 import { checkAll, requiredFields } from "@/lib/covenants/data-quality"
-import type { Covenant, Cure, DataIssue, FinancialField, FinancialPeriod, MetricKey, StepDown, TestResult } from "@/lib/covenants/types"
-import { FINANCIAL_FIELDS } from "@/lib/covenants/types"
+import type { Adjustment, AdjustmentCategory, CategoryRule, Covenant, Cure, DataIssue, EbitdaDefinition, FinancialField, FinancialPeriod, MetricKey, StepDown, TestResult } from "@/lib/covenants/types"
+import { ADJUSTMENT_CATEGORIES, FINANCIAL_FIELDS } from "@/lib/covenants/types"
 
 type Row = Record<string, unknown>
 const n = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null)
@@ -46,12 +46,19 @@ export type Certificate = {
   approvedBy: string | null
   approvedAt: string | null
   note: string | null
+  kind: "compliance" | "forecast"
+  submittedAt: string | null
+  lenderStatus: "pending" | "accepted" | "returned" | null
+  lenderDecidedAt: string | null
+  lenderNote: string | null
 }
 export type CertificateSnapshot = {
   facility: { name: string; lender: string | null; borrower: string; commitment: number | null; outstanding: number | null }
   testDate: string
   results: (TestResult & { metric: MetricKey; label: string; clauseReference: string | null; definition: string | null })[]
-  periods: { id: string; periodEnd: string; periodMonths: number; isProjection: boolean; source: string; values: Partial<Record<FinancialField, number | null>> }[]
+  periods: { id: string; periodEnd: string; periodMonths: number; isProjection: boolean; source: string; values: Partial<Record<FinancialField, number | null>>; adjustments?: Adjustment[] }[]
+  /** Forward certificates only: the scenario the projected periods came from. */
+  forecast?: { scenario: string; drivers: Record<string, number>; note: string }
   openIssues: number
   preparedFor: string
   disclaimer: string
@@ -98,6 +105,7 @@ export function toCovenant(r: Row): Covenant {
     definition: s(r.definition),
     clauseReference: s(r.clause_reference),
     active: r.active !== false,
+    definitionId: s(r.definition_id),
   }
 }
 export function toPeriod(r: Row): FinancialPeriod & { reviewNote: string | null; sourceDetail: string | null } {
@@ -144,6 +152,42 @@ export function toCertificate(r: Row): Certificate {
     approvedBy: s(r.approved_by),
     approvedAt: s(r.approved_at),
     note: s(r.note),
+    kind: r.kind === "forecast" ? "forecast" : "compliance",
+    submittedAt: s(r.submitted_at),
+    lenderStatus: (s(r.lender_status) as Certificate["lenderStatus"]) ?? null,
+    lenderDecidedAt: s(r.lender_decided_at),
+    lenderNote: s(r.lender_note),
+  }
+}
+export function toDefinition(r: Row): EbitdaDefinition {
+  const rules: Partial<Record<AdjustmentCategory, CategoryRule>> = {}
+  const raw = (r.category_rules && typeof r.category_rules === "object" ? r.category_rules : {}) as Record<string, Row>
+  for (const c of ADJUSTMENT_CATEGORIES) {
+    const x = raw[c]
+    if (!x) continue
+    rules[c] = { allowed: x.allowed !== false, capPct: n(x.cap_pct ?? x.capPct), capAmount: n(x.cap_amount ?? x.capAmount) }
+  }
+  return {
+    id: String(r.id),
+    facilityId: String(r.facility_id),
+    name: String(r.name),
+    clauseReference: s(r.clause_reference),
+    text: s(r.definition_text),
+    capPct: n(r.cap_pct),
+    capBasis: r.cap_basis === "adjusted" ? "adjusted" : "reported",
+    capAmount: n(r.cap_amount),
+    categoryRules: rules,
+    cashNettingCap: n(r.cash_netting_cap),
+  }
+}
+export function toAdjustment(r: Row): Adjustment {
+  return {
+    id: String(r.id),
+    periodId: String(r.financial_id),
+    category: (ADJUSTMENT_CATEGORIES as readonly string[]).includes(String(r.category)) ? (r.category as AdjustmentCategory) : "other",
+    amount: Number(r.amount),
+    description: String(r.description ?? ""),
+    evidence: s(r.evidence),
   }
 }
 
@@ -167,6 +211,8 @@ export type WorkspaceData = {
   covenants: Covenant[]
   periods: (FinancialPeriod & { reviewNote: string | null; sourceDetail: string | null })[]
   cures: Cure[]
+  definitions: EbitdaDefinition[]
+  adjustments: Adjustment[]
   views: CovenantView[]
   /** Current data issues per period (recomputed on read, so they follow covenant changes). */
   issues: Map<string, DataIssue[]>
@@ -192,18 +238,20 @@ export const getWorkspaceData = cache(async (): Promise<WorkspaceData | null> =>
   const supabase = await createSupabaseServerClient()
   const today = todayIso()
   const empty: WorkspaceData = {
-    ctx, today, connected: false, loadError: null, borrowers: [], facilities: [], covenants: [], periods: [], cures: [], views: [], issues: new Map(), hasSample: false,
+    ctx, today, connected: false, loadError: null, borrowers: [], facilities: [], covenants: [], periods: [], cures: [], definitions: [], adjustments: [], views: [], issues: new Map(), hasSample: false,
   }
   if (!supabase) return empty
 
-  const [b, f, c, p, k] = await Promise.all([
+  const [b, f, c, p, k, d, a] = await Promise.all([
     supabase.from("cov_borrowers").select("*").order("name"),
     supabase.from("cov_facilities").select("*").order("created_at"),
     supabase.from("cov_covenants").select("*").order("created_at"),
     supabase.from("cov_financials").select("*").order("period_end"),
     supabase.from("cov_cures").select("*").order("test_date"),
+    supabase.from("cov_definitions").select("*").order("created_at"),
+    supabase.from("cov_adjustments").select("*").order("created_at"),
   ])
-  const err = b.error ?? f.error ?? c.error ?? p.error ?? k.error
+  const err = b.error ?? f.error ?? c.error ?? p.error ?? k.error ?? d.error ?? a.error
   if (err) {
     console.error("[covenant-engine][data] load failed:", err.message)
     return { ...empty, loadError: err.message }
@@ -214,6 +262,13 @@ export const getWorkspaceData = cache(async (): Promise<WorkspaceData | null> =>
   const covenants = (c.data ?? []).map(toCovenant)
   const periods = (p.data ?? []).map(toPeriod)
   const cures = (k.data ?? []).map(toCure)
+  const definitions = (d.data ?? []).map(toDefinition)
+  const adjustments = (a.data ?? []).map(toAdjustment)
+  const defById = new Map(definitions.map((x) => [x.id, x]))
+  for (const cov of covenants) cov.ebitdaDefinition = cov.definitionId ? (defById.get(cov.definitionId) ?? null) : null
+  const adjByPeriod = new Map<string, Adjustment[]>()
+  for (const x of adjustments) adjByPeriod.set(x.periodId, [...(adjByPeriod.get(x.periodId) ?? []), x])
+  for (const per of periods) per.adjustments = adjByPeriod.get(per.id) ?? []
   const buffer = effectiveWatchBuffer(ctx)
 
   const borrowerById = new Map(borrowers.map((x) => [x.id, x]))
@@ -279,7 +334,7 @@ export const getWorkspaceData = cache(async (): Promise<WorkspaceData | null> =>
   }
 
   return {
-    ctx, today, connected: true, loadError: null, borrowers, facilities, covenants, periods, cures, views, issues,
+    ctx, today, connected: true, loadError: null, borrowers, facilities, covenants, periods, cures, definitions, adjustments, views, issues,
     hasSample: borrowers.some((x) => x.isSample) || facilities.some((x) => x.isSample),
   }
 })

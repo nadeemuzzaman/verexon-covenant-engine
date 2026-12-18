@@ -10,6 +10,8 @@ import { SampleBadge, StatusBadge } from "@/components/covenants/status-badge"
 import { TrendChart, type TrendDatum } from "@/components/covenants/charts"
 import { CovenantForm, CureForm, FacilityForm } from "@/components/covenants/forms"
 import { DeleteCovenantButton, DeleteCureButton, DeleteFacilityButton } from "@/components/covenants/delete-buttons"
+import { DefinitionForm, DeleteDefinitionButton, LenderInviteForm, RevokeLenderButton } from "@/components/covenants/release-forms"
+import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { FACILITY_TYPE_LABEL, getWorkspaceData } from "@/lib/data"
 import { METRICS } from "@/lib/covenants/metrics"
 import { FREQUENCY_LABEL } from "@/lib/covenants/engine"
@@ -32,6 +34,12 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
   const money = makeMoneyFormatters({ units: data.ctx.displayUnits })
   const buffer = effectiveWatchBuffer(data.ctx)
   const manage = canManage(data.ctx)
+  const definitions = data.definitions.filter((d) => d.facilityId === id)
+  const db = await createSupabaseServerClient()
+  const { data: accessRows } = db
+    ? await db.from("cov_lender_access").select("id, lender_email, status, invited_at, responded_at, note").eq("facility_id", id).in("status", ["invited", "active"]).order("invited_at")
+    : { data: [] }
+  const access = accessRows ?? []
 
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 pt-0 md:p-6 md:pt-0">
@@ -238,7 +246,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                 <details className="w-full rounded-md border">
                   <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Edit this covenant</summary>
                   <div className="space-y-4 border-t p-3">
-                    <CovenantForm facilityId={facility.id} covenant={v.covenant} defaultBuffer={buffer} />
+                    <CovenantForm facilityId={facility.id} covenant={v.covenant} defaultBuffer={buffer} definitions={definitions} />
                     <DeleteCovenantButton id={v.covenant.id} />
                   </div>
                 </details>
@@ -254,9 +262,80 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
           <CardDescription>Pick from the library, then enter the agreement&apos;s threshold, test dates and wording.</CardDescription>
         </CardHeader>
         <CardContent>
-          <CovenantForm facilityId={facility.id} defaultBuffer={buffer} />
+          <CovenantForm facilityId={facility.id} defaultBuffer={buffer} definitions={definitions} />
         </CardContent>
       </Card>
+
+      <Card id="definitions" className="scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="text-sm">EBITDA as the agreement defines it</CardTitle>
+          <CardDescription>
+            Which add-backs the agreement permits, their caps and any limit on cash netting. Each covenant that uses EBITDA can follow one of these definitions; its result then shows the bridge from reported EBITDA to the covenant figure.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {definitions.map((d) => (
+            <details key={d.id} className="rounded-md border">
+              <summary className="cursor-pointer px-3 py-2 text-sm">
+                <span className="font-medium">{d.name}</span>
+                {d.clauseReference && <span className="text-muted-foreground"> · {d.clauseReference}</span>}
+                <span className="text-muted-foreground">
+                  {" · "}
+                  {d.capPct !== null || d.capAmount !== null
+                    ? `add-backs capped at ${[d.capPct !== null ? `${d.capPct}% of EBITDA ${d.capBasis === "adjusted" ? "after" : "before"} add-backs` : null, d.capAmount !== null ? money.fmtCurrency(d.capAmount) : null].filter(Boolean).join(" or ")}`
+                    : "no overall cap"}
+                  {" · used by "}
+                  {views.filter((v) => v.covenant.definitionId === d.id).length} covenant(s)
+                </span>
+              </summary>
+              <div className="space-y-4 border-t p-3">
+                <DefinitionForm facilityId={facility.id} definition={d} />
+                <DeleteDefinitionButton id={d.id} />
+              </div>
+            </details>
+          ))}
+          <details className="rounded-md border">
+            <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Add a definition</summary>
+            <div className="border-t p-3">
+              <DefinitionForm facilityId={facility.id} />
+            </div>
+          </details>
+        </CardContent>
+      </Card>
+
+      {data.ctx.perspective === "borrower" && (
+      <Card id="lender-access" className="scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="text-sm">Lender access</CardTitle>
+          <CardDescription>
+            Invite the lender&apos;s contact to a shared view of this facility. They see the certificates you send, accept them or return them with a reason, and every step is recorded. They never see your other facilities or raw figures beyond what a certificate shows.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {access.length > 0 && (
+            <ul className="divide-y rounded-md border text-sm">
+              {access.map((a) => (
+                <li key={String(a.id)} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <span>
+                    <span className="font-medium">{String(a.lender_email)}</span>
+                    <span className="text-muted-foreground">
+                      {a.status === "active" ? ` · access since ${fmtDate(String(a.responded_at).slice(0, 10))}` : ` · invited ${fmtDate(String(a.invited_at).slice(0, 10))}, not yet accepted`}
+                    </span>
+                  </span>
+                  {manage && <RevokeLenderButton id={String(a.id)} />}
+                </li>
+              ))}
+            </ul>
+          )}
+          {access.length === 0 && <p className="text-sm text-muted-foreground">No lender has access yet.</p>}
+          {manage ? (
+            <LenderInviteForm facilityId={facility.id} />
+          ) : (
+            <p className="text-xs text-muted-foreground">Only the workspace owner can invite a lender.</p>
+          )}
+        </CardContent>
+      </Card>
+      )}
 
       <details className="rounded-lg border bg-card">
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Edit facility details {facility.isSample && <SampleBadge />}</summary>
