@@ -1,13 +1,12 @@
 // Small helpers shared by server actions: field parsing and the signed-in
 // workspace's database session.
 
-import { createSupabaseServerClient } from "@/lib/supabase/auth"
+import { createSupabaseServerClient, type CovDb } from "@/lib/supabase/auth"
 import { getActiveContext, type WorkspaceContext } from "@/lib/workspace"
-import type { SupabaseClient } from "@supabase/supabase-js"
 
 export type ActionResult = { ok: boolean; message: string; details?: string[] }
 
-export async function session(): Promise<{ ctx: WorkspaceContext; db: SupabaseClient } | null> {
+export async function session(): Promise<{ ctx: WorkspaceContext; db: CovDb } | null> {
   const ctx = await getActiveContext()
   if (!ctx) return null
   const db = await createSupabaseServerClient()

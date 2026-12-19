@@ -10,8 +10,8 @@ import { FINANCIAL_FIELDS, type DataIssue, type FinancialField, type FinancialPe
 import { NO_SESSION, amount, date, dbMessage, longText, session, text, type ActionResult } from "@/lib/actions-util"
 import { toPeriod, todayIso } from "@/lib/data"
 import { buildCertificate } from "@/lib/certificates"
-import type { SupabaseClient } from "@supabase/supabase-js"
 import { canManage } from "@/lib/workspace"
+import type { CovDb } from "@/lib/supabase/auth"
 import { buildSample } from "@/lib/sample"
 
 const FACILITY_TYPES = ["term_loan", "revolver", "unitranche", "venture_debt", "bond", "other"]
@@ -26,7 +26,7 @@ function refresh() {
 // ---------------------------------------------------------------------------
 
 /** The borrower that stands for the workspace's own company (borrower perspective). */
-async function ensureOwnBorrower(db: SupabaseClient, name: string): Promise<string | null> {
+async function ensureOwnBorrower(db: CovDb, name: string): Promise<string | null> {
   const { data } = await db.from("cov_borrowers").select("id").eq("is_sample", false).order("created_at").limit(1)
   if (data && data[0]) return String(data[0].id)
   const { data: created, error } = await db.from("cov_borrowers").insert({ name }).select("id").single()
@@ -249,7 +249,7 @@ export async function deleteCureAction(id: string): Promise<ActionResult> {
 // Financial inputs
 // ---------------------------------------------------------------------------
 
-async function borrowerCovenants(db: SupabaseClient, borrowerId: string) {
+async function borrowerCovenants(db: CovDb, borrowerId: string) {
   const { data: facs } = await db.from("cov_facilities").select("id").eq("borrower_id", borrowerId)
   const ids = (facs ?? []).map((f) => String(f.id))
   if (ids.length === 0) return []

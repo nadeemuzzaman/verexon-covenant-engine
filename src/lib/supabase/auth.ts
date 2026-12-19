@@ -18,6 +18,9 @@ export async function createSupabaseServerClient() {
   if (!cfg.configured) return null
   const cookieStore = await cookies()
   return createServerClient(cfg.url, cfg.anonKey, {
+    // Every Covenant Engine table and RPC lives in the suite schema `cov`
+    // (migration cov_0004). Auth calls are unaffected by this setting.
+    db: { schema: "cov" },
     cookies: {
       getAll() {
         return cookieStore.getAll()
@@ -61,3 +64,6 @@ export async function requireUser(): Promise<User> {
 export async function requireApiUser(): Promise<User | null> {
   return getCurrentUser()
 }
+
+/** The database session type: Supabase client bound to the `cov` schema. */
+export type CovDb = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>
