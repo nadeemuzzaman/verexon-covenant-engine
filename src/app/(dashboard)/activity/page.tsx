@@ -18,6 +18,11 @@ const ENTITY: Record<string, string> = {
   cov_cures: "Cure, waiver or reset",
   cov_certificates: "Certificate",
   cov_workspace_settings: "Workspace settings",
+  cov_definitions: "EBITDA definition",
+  cov_adjustments: "EBITDA adjustment",
+  cov_scenarios: "Forecast scenario",
+  cov_lender_access: "Lender access",
+  cov_certificate_messages: "Certificate message",
 }
 const ACTION: Record<string, string> = { insert: "added", update: "changed", delete: "deleted" }
 
@@ -26,6 +31,10 @@ const FIELD_LABEL: Record<string, string> = {
   prepared_by: "prepared by", prepared_at: "prepared on", review_note: "review note", first_test_date: "first test date",
   equity_cure_allowed: "equity cure allowed", max_cures: "cures allowed", step_downs: "step-downs", watch_buffer_pct: "watch buffer (%)",
   facility_type: "facility type", maturity_date: "maturity date", signed_date: "signed date", clause_reference: "clause",
+  definition_id: "EBITDA definition", lender_status: "lender decision", lender_note: "lender note", lender_decided_at: "lender decided on",
+  lender_decided_by: "lender decided by", submitted_at: "sent to lender on", submitted_by: "sent to lender by", lender_email: "lender email",
+  cap_pct: "overall add-back cap (%)", cap_basis: "cap basis", cap_amount: "add-back cap amount", cash_netting_cap: "cash netting cap",
+  category_rules: "add-back rules", is_projection: "projection",
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
@@ -96,7 +105,7 @@ export default async function Page() {
                 <div key={String(it.id)} className="flex flex-col gap-0.5 px-4 py-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="text-sm font-medium">
-                      {ENTITY[String(it.entity)] ?? String(it.entity)} {ACTION[String(it.action)] ?? String(it.action)}
+                      {ENTITY[String(it.entity)] ?? String(it.entity).replace(/^cov_/, "").replace(/_/g, " ")} {ACTION[String(it.action)] ?? String(it.action)}
                       {summary ? <span className="font-normal text-muted-foreground">: {summary}</span> : null}
                     </p>
                     <time className="text-xs tabular-nums text-muted-foreground" dateTime={String(it.created_at)}>
