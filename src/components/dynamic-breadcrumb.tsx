@@ -19,6 +19,8 @@ const labelMap: Record<string, string> = {
   financials: "Financial inputs",
   tests: "Test calendar",
   certificates: "Compliance certificates",
+  forecast: "Forward headroom",
+  shared: "Shared with me",
   activity: "Activity",
   help: "Definitions and help",
   settings: "Settings",
