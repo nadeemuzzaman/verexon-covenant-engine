@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-manrope);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-serif);
+  --font-heading: var(--font-display);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -19,6 +19,11 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-chart-8: var(--chart-8);
+  --color-chart-other: var(--chart-other);
+  --color-gold: var(--gold);
+  --color-gold-text: var(--gold-text);
+  --color-line: var(--line);
+  --color-text-primary: var(--text-primary);
   --color-chart-7: var(--chart-7);
   --color-chart-6: var(--chart-6);
   --color-chart-5: var(--chart-5);
@@ -57,91 +62,91 @@
 }
 
 :root {
-  /* Light: ivory paper, navy ink, gold reserved for the brand mark. */
-  --background: #f7f8fa;
-  --foreground: #0b1220;
-  --card: #ffffff;
-  --card-foreground: #0b1220;
-  --popover: #ffffff;
-  --popover-foreground: #0b1220;
-  --primary: #0e2a47;
-  --primary-foreground: #ffffff;
-  --secondary: #eef1f5;
-  --secondary-foreground: #0b1220;
-  --muted: #eef1f5;
-  --muted-foreground: #5a6475;
-  --accent: #e8edf4;
-  --accent-foreground: #0b1220;
-  --destructive: #c93c3c;
-  --border: #e1e5eb;
-  --input: #d9dee6;
-  --ring: #0e2a47;
-  --brand: #b08a35;
-  --brand-foreground: #0b1220;
-  --positive: #0f8a5f;
-  --negative: #c93c3c;
-  --warning: #b7791f;
-  /* Categorical series: distinct hues of equal weight, never shades of one colour. */
+  /* Light ("counterparty-facing"): Verexon Design System v0 tokens. */
+  --page: #faf9f7;
+  --surface: #ffffff;
+  --text-primary: #17160f;
+  --text-body: #2e2c26;
+  --text-muted: #6b6b6b;
+  --gold: #d0b638;
+  --gold-text: #826c17;
+  --ink-on-gold: #17160f;
+  --line: #e3e0d9;
+  --hover: rgba(23, 22, 15, 0.05);
+  --radius-pill: 100px;
+  --radius-card: 12px;
+  --radius-control: 4px;
+
+  --background: var(--page);
+  --foreground: var(--text-body);
+  --card: var(--surface);
+  --card-foreground: var(--text-body);
+  --popover: var(--surface);
+  --popover-foreground: var(--text-body);
+  --primary: var(--gold);
+  --primary-foreground: var(--ink-on-gold);
+  --secondary: var(--hover);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--hover);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--hover);
+  --accent-foreground: var(--text-primary);
+  --destructive: #c23434;
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--gold);
+  --brand: var(--gold-text);
+  --brand-foreground: var(--ink-on-gold);
+  /* Semantic: meaning only, never a data series; always paired with a sign or word. */
+  --positive: #0e7f55;
+  --negative: #c23434;
+  --warning: #9a6510;
+  /* Categorical series (fixed meaning across products): 1 azure revenue, 2 coral costs,
+     3 teal cash, 4 violet EBITDA, 5 steel headcount, 6 rose, 7 sky. Gold is never a series. */
   --chart-1: #1f5fd6;
-  --chart-2: #0f9c8f;
-  --chart-3: #b08a35;
-  --chart-4: #6e5bd6;
-  --chart-5: #d9654c;
-  --chart-6: #64748b;
-  --chart-7: #1b9bd1;
-  --chart-8: #c2558f;
-  --radius: 0.5rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #0b1220;
-  --sidebar-primary: #0e2a47;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eef1f5;
-  --sidebar-accent-foreground: #0b1220;
-  --sidebar-border: #e1e5eb;
-  --sidebar-ring: #0e2a47;
+  --chart-2: #c24f36;
+  --chart-3: #0b7f73;
+  --chart-4: #6650d0;
+  --chart-5: #56667d;
+  --chart-6: #b03f78;
+  --chart-7: #1477a8;
+  --chart-other: #8c8c8c;
+  --chart-8: var(--chart-other);
+  --radius: 0.75rem;
+  --sidebar: var(--page);
+  --sidebar-foreground: var(--text-body);
+  --sidebar-primary: var(--gold);
+  --sidebar-primary-foreground: var(--ink-on-gold);
+  --sidebar-accent: var(--hover);
+  --sidebar-accent-foreground: var(--text-primary);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--gold);
 }
 
 .dark {
-  /* Dark: graphite and ink, with antique gold as the single accent. */
-  --background: #0a0d12;
-  --foreground: #e9edf3;
-  --card: #10141b;
-  --card-foreground: #e9edf3;
-  --popover: #121720;
-  --popover-foreground: #e9edf3;
-  --primary: #c8a55a;
-  --primary-foreground: #0a0d12;
-  --secondary: #171c25;
-  --secondary-foreground: #e9edf3;
-  --muted: #151a22;
-  --muted-foreground: #8a94a6;
-  --accent: #1a2030;
-  --accent-foreground: #e9edf3;
-  --destructive: #e5484d;
-  --border: #222936;
-  --input: #2a3241;
-  --ring: #c8a55a;
-  --brand: #c8a55a;
-  --brand-foreground: #0a0d12;
-  --positive: #34c38f;
-  --negative: #f06a6a;
-  --warning: #f5b544;
-  --chart-1: #4c8dff;
-  --chart-2: #2ec4b6;
-  --chart-3: #c8a55a;
-  --chart-4: #9b8afb;
-  --chart-5: #f2836b;
-  --chart-6: #8fa3bf;
-  --chart-7: #5bc0eb;
-  --chart-8: #d98bb6;
-  --sidebar: #0c1016;
-  --sidebar-foreground: #e9edf3;
-  --sidebar-primary: #c8a55a;
-  --sidebar-primary-foreground: #0a0d12;
-  --sidebar-accent: #161c26;
-  --sidebar-accent-foreground: #e9edf3;
-  --sidebar-border: #1c222d;
-  --sidebar-ring: #c8a55a;
+  /* Dark ("primary", default): Verexon Design System v0 tokens. */
+  --page: #0b0a07;
+  --surface: #1d1d1d;
+  --text-primary: #ffffff;
+  --text-body: #ececec;
+  --text-muted: #8a8a8a;
+  --gold: #d0b638;
+  --gold-text: #d0b638;
+  --ink-on-gold: #0b0a07;
+  --line: #2e2e2e;
+  --hover: rgba(255, 255, 255, 0.06);
+  --destructive: #f26d6d;
+  --positive: #3dcb8f;
+  --negative: #f26d6d;
+  --warning: #f0b43c;
+  --chart-1: #5b9bff;
+  --chart-2: #f2836b;
+  --chart-3: #2ec4b6;
+  --chart-4: #a594ff;
+  --chart-5: #9aabc4;
+  --chart-6: #e08fbf;
+  --chart-7: #6cc9f0;
+  --chart-other: #6b6b6b;
 }
 
 @layer base {
@@ -150,10 +155,47 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Figures line up in tables, KPI tiles and chart labels. */
+    font-variant-numeric: tabular-nums lining-nums;
   }
   html {
     @apply font-sans;
   }
+}
+
+/* Appearance: compact density (Settings > Appearance). */
+[data-density="compact"] [data-slot="table-cell"],
+[data-density="compact"] [data-slot="table-head"] {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+[data-density="compact"] [data-slot="table-head"] {
+  height: 2rem;
+}
+[data-density="compact"] [data-slot="card"] {
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+/* Appearance: reduce motion, on request or when the system asks for it. */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-reduce-motion="off"]) *,
+  html:not([data-reduce-motion="off"]) *::before,
+  html:not([data-reduce-motion="off"]) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html[data-reduce-motion="on"] *,
+html[data-reduce-motion="on"] *::before,
+html[data-reduce-motion="on"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 @keyframes marquee {

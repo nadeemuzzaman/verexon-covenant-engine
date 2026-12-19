@@ -3,7 +3,6 @@ import { redirect } from "next/navigation"
 import { AppSidebar } from "@/components/app-sidebar"
 import { CommandPalette } from "@/components/command-palette"
 import { DynamicBreadcrumb } from "@/components/dynamic-breadcrumb"
-import { ThemeToggle } from "@/components/theme-toggle"
 import { FormatProvider } from "@/components/providers/format-provider"
 import { Separator } from "@/components/ui/separator"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
@@ -51,7 +50,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <p className="text-sm font-medium">{displayName}</p>
               <p className="text-xs text-muted-foreground">{ctx.clientName}</p>
             </div>
-            <ThemeToggle />
           </div>
         </header>
         <CommandPalette perspective={ctx.perspective} />

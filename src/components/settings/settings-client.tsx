@@ -15,6 +15,7 @@ import {
   LogOutIcon,
   MonitorIcon,
   MoonIcon,
+  PaletteIcon,
   ShieldCheckIcon,
   SunIcon,
   UserIcon,
@@ -35,6 +36,7 @@ import {
 } from "@/app/(dashboard)/settings/actions"
 import { UNIT_OPTIONS, makeMoneyFormatters, type DisplayUnits } from "@/lib/format-prefs"
 import { cn } from "@/lib/utils"
+import { APPEARANCE_KEY, applyAppearance, parseAppearance, type Appearance, type Density, type ReduceMotion } from "@/lib/appearance"
 
 const subscribe = () => () => {}
 
@@ -56,7 +58,7 @@ export type PlatformSettings = { productName: string; supportEmail: string; requ
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
-type TabId = "account" | "workspace" | "app" | "platform" | "shortcuts" | "status"
+type TabId = "account" | "appearance" | "workspace" | "app" | "platform" | "shortcuts" | "status"
 
 const fmtDate = (d: string | null) => (d ? `${new Date(d).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC` : "Not yet")
 
@@ -95,8 +97,6 @@ function LayerNote({ children }: { children: React.ReactNode }) {
 function AccountTab({ account }: { account: AccountInfo }) {
   const [state, action, pending] = useActionState(updateProfileAction, undefined)
   const [formRef, onSubmit] = useFormSubmit(action, state)
-  const { theme, setTheme } = useTheme()
-  const mounted = useSyncExternalStore(subscribe, () => true, () => false)
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
@@ -139,37 +139,109 @@ function AccountTab({ account }: { account: AccountInfo }) {
             <UpdatePasswordForm redirectTo="/settings" />
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Appearance</CardTitle>
-            <CardDescription>Saved on this device</CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-3 gap-2">
-            {(
-              [
-                ["dark", "Dark", MoonIcon],
-                ["light", "Light", SunIcon],
-                ["system", "System", MonitorIcon],
-              ] as const
-            ).map(([value, label, Icon]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setTheme(value)}
-                className={cn(
-                  "flex flex-col items-center gap-2 rounded-lg border p-4 text-sm transition-colors hover:bg-muted/40",
-                  mounted && theme === value && "border-primary bg-primary/5"
-                )}
-              >
-                <Icon className="size-5" />
-                {label}
-              </button>
-            ))}
-          </CardContent>
-        </Card>
       </div>
     </div>
   )
+}
+
+/* ----------------------------------------------------------------------------- Appearance (user layer) */
+
+function Choice<T extends string>({
+  value,
+  current,
+  label,
+  hint,
+  icon: Icon,
+  onPick,
+}: {
+  value: T
+  current: T | undefined
+  label: string
+  hint?: string
+  icon?: React.ComponentType<{ className?: string }>
+  onPick: (v: T) => void
+}) {
+  const active = current === value
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(value)}
+      aria-pressed={active}
+      className={cn(
+        "flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left text-sm transition-colors hover:bg-muted",
+        active ? "border-primary ring-1 ring-primary" : "text-muted-foreground"
+      )}
+    >
+      <span className="flex items-center gap-2 font-medium text-foreground">
+        {Icon && <Icon className="size-4" />}
+        {label}
+      </span>
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+    </button>
+  )
+}
+
+function readAppearance(): string {
+  return window.localStorage.getItem(APPEARANCE_KEY) ?? ""
+}
+
+function AppearanceTab() {
+  const { theme, setTheme } = useTheme()
+  const mounted = useSyncExternalStore(subscribe, () => true, () => false)
+  const raw = useSyncExternalStore(subscribeAppearance, readAppearance, () => "")
+  const prefs = parseAppearance(raw)
+  const save = (next: Appearance) => {
+    window.localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next))
+    applyAppearance(next)
+    window.dispatchEvent(new Event(APPEARANCE_EVENT))
+  }
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle className="text-sm">Theme</CardTitle>
+          <CardDescription>Dark is the default. Light suits screens shown to a lender or printed.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-2 sm:grid-cols-3">
+          <Choice value="dark" current={mounted ? theme : undefined} label="Dark" icon={MoonIcon} onPick={setTheme} />
+          <Choice value="light" current={mounted ? theme : undefined} label="Light" icon={SunIcon} onPick={setTheme} />
+          <Choice value="system" current={mounted ? theme : undefined} label="Match system" icon={MonitorIcon} onPick={setTheme} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Density</CardTitle>
+          <CardDescription>How much space tables and cards use.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-2 sm:grid-cols-2">
+          <Choice value="comfortable" current={mounted ? prefs.density : undefined} label="Comfortable" hint="More space between rows" onPick={(density: Density) => save({ ...prefs, density })} />
+          <Choice value="compact" current={mounted ? prefs.density : undefined} label="Compact" hint="More rows on screen" onPick={(density: Density) => save({ ...prefs, density })} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Reduce motion</CardTitle>
+          <CardDescription>Turns off transitions and animations in menus, panels and dialogs.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-2 sm:grid-cols-3">
+          <Choice value="system" current={mounted ? prefs.reduceMotion : undefined} label="Match system" onPick={(reduceMotion: ReduceMotion) => save({ ...prefs, reduceMotion })} />
+          <Choice value="on" current={mounted ? prefs.reduceMotion : undefined} label="On" onPick={(reduceMotion: ReduceMotion) => save({ ...prefs, reduceMotion })} />
+          <Choice value="off" current={mounted ? prefs.reduceMotion : undefined} label="Off" onPick={(reduceMotion: ReduceMotion) => save({ ...prefs, reduceMotion })} />
+        </CardContent>
+      </Card>
+      <p className="text-xs text-muted-foreground lg:col-span-2">Saved in this browser for your account. Other people in your workspace keep their own choices.</p>
+    </div>
+  )
+}
+
+const APPEARANCE_EVENT = "verexon-appearance-change"
+function subscribeAppearance(cb: () => void) {
+  window.addEventListener(APPEARANCE_EVENT, cb)
+  window.addEventListener("storage", cb)
+  return () => {
+    window.removeEventListener(APPEARANCE_EVENT, cb)
+    window.removeEventListener("storage", cb)
+  }
 }
 
 /* ----------------------------------------------------------------------------- Workspace (client layer) */
@@ -436,6 +508,7 @@ export function SettingsClient({
 }) {
   const tabs: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }>; scope: string; show: boolean }[] = [
     { id: "account", label: "Account", icon: UserIcon, scope: "You", show: true },
+    { id: "appearance", label: "Appearance", icon: PaletteIcon, scope: "You", show: true },
     { id: "workspace", label: "Workspace", icon: Building2Icon, scope: "This client", show: Boolean(workspace) },
     { id: "app", label: "Covenant Engine", icon: LayersIcon, scope: "All clients", show: isPlatformAdmin },
     { id: "platform", label: "Platform", icon: GlobeIcon, scope: "All products", show: isPlatformAdmin && Boolean(platform) },
@@ -469,6 +542,7 @@ export function SettingsClient({
         </nav>
         <div className="min-w-0">
           {tab === "account" && <AccountTab account={account} />}
+          {tab === "appearance" && <AppearanceTab />}
           {tab === "workspace" && workspace && <WorkspaceTab workspace={workspace} appDefaults={appDefaults} />}
           {tab === "app" && isPlatformAdmin && <AppTab app={appDefaults} />}
           {tab === "platform" && platform && <PlatformTab platform={platform} productTitle={productTitle} />}
