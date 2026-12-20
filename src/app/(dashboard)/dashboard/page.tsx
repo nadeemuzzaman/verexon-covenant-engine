@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { KpiTile } from "@/components/shared/kpi-tile"
 import { StatusBadge } from "@/components/covenants/status-badge"
 import { ExposureChart, HeadroomChart, type ExposureDatum, type HeadroomDatum } from "@/components/covenants/charts"
+import { exposureTitle, headroomTitle } from "@/lib/covenants/chart-titles"
 import { ClearSampleButton, LoadSampleButton } from "@/components/covenants/sample-controls"
 import { getWorkspaceData, unreviewedWarnings, worstFirst } from "@/lib/data"
 import { buildBriefing } from "@/lib/briefing"
@@ -175,7 +176,7 @@ export default async function DashboardPage() {
         </Card>
         <Card className="xl:col-span-3">
           <CardHeader>
-            <CardTitle className="text-sm">{lender ? "Outstanding exposure by borrower" : "Headroom at the latest test"}</CardTitle>
+            <CardTitle className="text-sm">{lender ? exposureTitle(exposure, money.fmtCurrencyCompact) : headroomTitle(headroom, buffer)}</CardTitle>
             <CardDescription>
               {lender
                 ? `${money.unitLabel}, split by each facility's worst covenant status at its latest test.`
@@ -191,7 +192,7 @@ export default async function DashboardPage() {
       {lender && headroom.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Tightest covenants across the portfolio</CardTitle>
+            <CardTitle className="text-sm">{headroomTitle(headroom, buffer)}</CardTitle>
             <CardDescription>Headroom at each covenant&apos;s latest test, tightest first.</CardDescription>
           </CardHeader>
           <CardContent>
