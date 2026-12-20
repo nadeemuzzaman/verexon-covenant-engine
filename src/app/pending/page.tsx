@@ -28,7 +28,7 @@ export default async function PendingPage() {
       }
     >
       <div className="space-y-5">
-        <div className="flex items-start gap-3 rounded-lg border bg-muted/40 p-4 text-sm">
+        <div className="flex items-start gap-3 rounded-lg border p-4 text-sm">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-amber-500/10">
             <Icon className="size-4 text-amber-600 dark:text-amber-400" />
           </div>
