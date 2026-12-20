@@ -4,6 +4,7 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { isEmailAllowed } from "@/lib/auth/config"
+import { isPwnedPassword, PWNED_MESSAGE } from "@/lib/auth/pwned"
 
 export type AuthFormState =
   | { error?: string; success?: string; unconfirmedEmail?: string; values?: Record<string, string> }
@@ -69,6 +70,7 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
   if (password.length < 12) return { error: "Use a password of at least 12 characters.", values }
   if (password.length > 72) return { error: "Use a password of 72 characters or fewer.", values }
   if (password !== confirm) return { error: "The two passwords don't match.", values }
+  if (await isPwnedPassword(password)) return { error: PWNED_MESSAGE, values }
   if (!isEmailAllowed(email)) return { error: "Sign-up isn't open to this email address.", values }
 
   const supabase = await createSupabaseServerClient()
@@ -124,6 +126,7 @@ export async function updatePasswordAction(_prev: AuthFormState, formData: FormD
   const confirm = String(formData.get("confirm") ?? "")
   if (password.length < 12) return { error: "Use at least 12 characters." }
   if (password !== confirm) return { error: "The two passwords don't match." }
+  if (await isPwnedPassword(password)) return { error: PWNED_MESSAGE }
   const supabase = await createSupabaseServerClient()
   if (!supabase) return { error: NOT_CONFIGURED }
   const { data: userData } = await supabase.auth.getUser()
