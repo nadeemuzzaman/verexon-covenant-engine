@@ -1,6 +1,7 @@
 "use client"
 
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { ANIM, GRID } from "@/components/charts/theme"
 import { useMoney } from "@/components/providers/format-provider"
 import type { TestStatus } from "@/lib/covenants/types"
 
@@ -9,18 +10,22 @@ const STATUS_FILL: Record<TestStatus, string> = {
   cured: "var(--positive)",
   watch: "var(--warning)",
   breach: "var(--negative)",
-  waived: "var(--muted-foreground)",
-  not_available: "var(--muted-foreground)",
-  upcoming: "var(--muted-foreground)",
+  waived: "var(--chart-other)",
+  not_available: "var(--chart-other)",
+  upcoming: "var(--chart-other)",
 }
 
+/** Tooltip per design spec 9.2: surface, line border, 12px radius, tabular figures. */
 const tooltipStyle = {
-  background: "var(--popover)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  color: "var(--popover-foreground)",
+  background: "var(--surface)",
+  border: "1px solid var(--line)",
+  borderRadius: 12,
+  color: "var(--text-body)",
   fontSize: 12,
+  fontVariantNumeric: "tabular-nums",
+  boxShadow: "0 8px 32px rgba(0,0,0,0.35)",
 }
+const TICK = { fontSize: 11, fill: "var(--text-muted)" }
 
 export type HeadroomDatum = { name: string; headroom: number; status: TestStatus; detail: string }
 
@@ -31,21 +36,22 @@ export function HeadroomChart({ data, buffer }: { data: HeadroomDatum[]; buffer:
   return (
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 24, top: 8, bottom: 8 }}>
-          <CartesianGrid horizontal={false} stroke="var(--border)" strokeOpacity={0.6} />
-          <XAxis type="number" tickFormatter={(v) => `${Math.round(v * 100)}%`} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} domain={[(min: number) => Math.min(-0.1, min), (max: number) => Math.max(0.5, max)]} />
-          <YAxis type="category" dataKey="name" width={210} tick={{ fontSize: 11, fill: "var(--foreground)" }} axisLine={false} tickLine={false} />
-          <ReferenceLine x={0} stroke="var(--negative)" strokeWidth={1} />
+        <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 44, top: 20, bottom: 8 }}>
+          <CartesianGrid horizontal={false} vertical stroke="var(--line)" />
+          <XAxis type="number" tickFormatter={(v) => `${Math.round(v * 100)}%`} tick={TICK} axisLine={false} tickLine={false} domain={[(min: number) => Math.min(-0.1, min), (max: number) => Math.max(0.5, max)]} />
+          <YAxis type="category" dataKey="name" width={210} tick={{ fontSize: 12, fill: "var(--text-body)" }} axisLine={false} tickLine={false} />
+          <ReferenceLine x={0} stroke="var(--text-muted)" strokeWidth={1} />
           <ReferenceLine x={buffer} stroke="var(--warning)" strokeDasharray="4 4" label={{ value: "Watch", position: "top", fontSize: 10, fill: "var(--warning)" }} />
           <Tooltip
-            cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+            cursor={{ fill: "var(--hover)" }}
             contentStyle={tooltipStyle}
             formatter={(v, _n, item) => [`${(Number(v) * 100).toFixed(1)}% headroom`, (item?.payload as HeadroomDatum)?.detail]}
           />
-          <Bar dataKey="headroom" radius={[0, 3, 3, 0]} barSize={16}>
+          <Bar dataKey="headroom" radius={[0, 2, 2, 0]} barSize={16} {...ANIM}>
             {rows.map((r) => (
               <Cell key={r.name} fill={STATUS_FILL[r.status]} />
             ))}
+            <LabelList dataKey="headroom" position="right" formatter={(v: unknown) => `${Math.round(Number(v) * 100)}%`} style={{ fontSize: 11, fill: "var(--text-body)", fontVariantNumeric: "tabular-nums" }} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -55,7 +61,12 @@ export function HeadroomChart({ data, buffer }: { data: HeadroomDatum[]; buffer:
 
 export type TrendDatum = { date: string; actual: number | null; projected: number | null; threshold: number }
 
-/** One covenant over time: result as a line, threshold as a step line, projections dashed. */
+/**
+ * One covenant over time (design spec 9.1): the result as a line, the
+ * threshold in force as a dashed step line, the breach zone lightly shaded,
+ * projections dashed. Points show only on hover and on the latest value,
+ * which is labelled at the line end.
+ */
 export function TrendChart({ data, kind, operator }: { data: TrendDatum[]; kind: "ratio" | "amount"; operator: "max" | "min" }) {
   const money = useMoney()
   const fmt = (v: number) => (kind === "ratio" ? `${v.toFixed(2)}x` : money.fmtAxis(v))
@@ -64,22 +75,39 @@ export function TrendChart({ data, kind, operator }: { data: TrendDatum[]; kind:
     const d = new Date(`${iso}T00:00:00Z`)
     return `${d.toLocaleString("en-US", { month: "short", timeZone: "UTC" })} ${String(d.getUTCFullYear()).slice(2)}`
   }
+  const values = data.flatMap((d) => [d.actual, d.projected, d.threshold]).filter((v): v is number => v !== null && Number.isFinite(v))
+  const top = values.length ? Math.max(...values) * 1.15 : 1
+  const bottom = Math.min(0, ...values)
+  const rows = data.map((d) => ({ ...d, band: operator === "max" ? [d.threshold, top] : [bottom, d.threshold] }))
+  const lastActual = rows.reduce((at, d, i) => (d.actual !== null ? i : at), -1)
+  const lastProjected = rows.reduce((at, d, i) => (d.projected !== null ? i : at), -1)
+  const endDot = (index: number, key: "actual" | "projected") =>
+    function EndDot(props: { cx?: number; cy?: number; index?: number; value?: number | null }) {
+      if (props.index !== index || props.cx === undefined || props.cy === undefined || props.value === null || props.value === undefined) return <g key={`${key}-${props.index}`} />
+      return (
+        <g key={`${key}-${props.index}`}>
+          <circle cx={props.cx} cy={props.cy} r={3.5} fill="var(--chart-1)" />
+          <text x={props.cx + 8} y={props.cy + 4} fontSize={11} fill="var(--chart-1)" style={{ fontVariantNumeric: "tabular-nums" }}>{fmt(props.value)}</text>
+        </g>
+      )
+    }
   return (
     <div className="h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ left: 4, right: 16, top: 12, bottom: 4 }}>
-          <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
-          <XAxis dataKey="date" tickFormatter={short} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} />
-          <YAxis tickFormatter={fmt} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} width={64} />
+        <ComposedChart data={rows} margin={{ left: 4, right: 48, top: 12, bottom: 4 }}>
+          <CartesianGrid {...GRID} />
+          <XAxis dataKey="date" tickFormatter={short} tick={TICK} axisLine={false} tickLine={false} />
+          <YAxis tickFormatter={fmt} tick={TICK} axisLine={false} tickLine={false} width={64} domain={[bottom, top]} allowDataOverflow />
           <Tooltip
             contentStyle={tooltipStyle}
             labelFormatter={(l) => `Test date ${l}`}
             formatter={(v, name) => [fmtFull(Number(v)), name === "threshold" ? `Threshold (${operator === "max" ? "maximum" : "minimum"})` : name === "actual" ? "Result" : "Projected"]}
           />
-          <Line type="stepAfter" dataKey="threshold" stroke="var(--muted-foreground)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
-          <Line type="monotone" dataKey="actual" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} isAnimationActive={false} />
-          <Line type="monotone" dataKey="projected" stroke="var(--chart-1)" strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3, strokeDasharray: "" }} connectNulls isAnimationActive={false} />
-        </LineChart>
+          <Area type="stepAfter" dataKey="band" tooltipType="none" stroke="none" fill="var(--negative)" fillOpacity={0.08} isAnimationActive={false} activeDot={false} />
+          <Line type="stepAfter" dataKey="threshold" stroke="var(--text-muted)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} activeDot={false} isAnimationActive={false} />
+          <Line type="monotone" dataKey="actual" stroke="var(--chart-1)" strokeWidth={2} dot={endDot(lastProjected > lastActual ? -1 : lastActual, "actual")} connectNulls={false} {...ANIM} />
+          <Line type="monotone" dataKey="projected" stroke="var(--chart-1)" strokeWidth={2} strokeDasharray="6 4" dot={endDot(lastProjected, "projected")} connectNulls {...ANIM} />
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   )
@@ -95,14 +123,14 @@ export function ExposureChart({ data }: { data: ExposureDatum[] }) {
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24, top: 8, bottom: 8 }}>
-          <CartesianGrid horizontal={false} stroke="var(--border)" strokeOpacity={0.6} />
-          <XAxis type="number" tickFormatter={(v) => money.fmtAxis(v)} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} />
-          <YAxis type="category" dataKey="name" width={200} tick={{ fontSize: 11, fill: "var(--foreground)" }} axisLine={false} tickLine={false} />
-          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [money.fmtCurrency(Number(v)), String(n)]} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
+          <CartesianGrid horizontal={false} vertical stroke="var(--line)" />
+          <XAxis type="number" tickFormatter={(v) => money.fmtAxis(v)} tick={TICK} axisLine={false} tickLine={false} />
+          <YAxis type="category" dataKey="name" width={200} tick={{ fontSize: 12, fill: "var(--text-body)" }} axisLine={false} tickLine={false} />
+          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [money.fmtCurrency(Number(v)), String(n)]} cursor={{ fill: "var(--hover)" }} />
           <Bar dataKey="compliant" name="Compliant" stackId="a" fill="var(--positive)" barSize={16} />
           <Bar dataKey="watch" name="Watch" stackId="a" fill="var(--warning)" barSize={16} />
           <Bar dataKey="breach" name="Breach" stackId="a" fill="var(--negative)" barSize={16} />
-          <Bar dataKey="unknown" name="Data needed" stackId="a" fill="var(--muted-foreground)" barSize={16} radius={[0, 3, 3, 0]} />
+          <Bar dataKey="unknown" name="Data needed" stackId="a" fill="var(--chart-other)" barSize={16} radius={[0, 2, 2, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
