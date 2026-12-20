@@ -67,7 +67,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   )
 
   const picker = (
-    <form method="get" className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+    <form method="get" className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-3 sm:items-end lg:grid-cols-[1fr_1fr_1fr_auto]">
       <div className="space-y-1.5">
         <label htmlFor="fx-b" className="block text-sm font-medium">{data.ctx.perspective === "lender" ? "Borrower" : "Company"}</label>
         <select id="fx-b" name="borrower" defaultValue={borrower.id} className={selectCls}>
@@ -95,7 +95,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           ))}
         </select>
       </div>
-      <button type="submit" className={buttonVariants({ variant: "default" })}>Show</button>
+      <button type="submit" className={buttonVariants({ variant: "default", className: "sm:col-span-3 sm:justify-self-start lg:col-span-1" })}>Show</button>
     </form>
   )
 

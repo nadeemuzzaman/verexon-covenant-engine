@@ -3,6 +3,9 @@
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { ANIM, GRID } from "@/components/charts/theme"
 import { useMoney } from "@/components/providers/format-provider"
+import { ChartOrTable } from "@/components/charts/chart-or-table"
+import { STATUS_LABEL } from "@/lib/covenants/engine"
+import { fmtDate } from "@/lib/covenants/format"
 import type { TestStatus } from "@/lib/covenants/types"
 
 const STATUS_FILL: Record<TestStatus, string> = {
@@ -33,29 +36,37 @@ export type HeadroomDatum = { name: string; headroom: number; status: TestStatus
 export function HeadroomChart({ data, buffer }: { data: HeadroomDatum[]; buffer: number }) {
   const rows = [...data].sort((a, b) => a.headroom - b.headroom).slice(0, 14)
   const height = Math.max(160, rows.length * 34 + 40)
+  const table = {
+    caption: "Headroom against each covenant at its latest test, tightest first",
+    headers: ["Covenant", "Headroom", "Status", "Detail"],
+    numeric: [false, true, false, false],
+    rows: rows.map((r) => [r.name, `${(r.headroom * 100).toFixed(1)}%`, STATUS_LABEL[r.status], r.detail]),
+  }
   return (
-    <div style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 44, top: 20, bottom: 8 }}>
-          <CartesianGrid horizontal={false} vertical stroke="var(--line)" />
-          <XAxis type="number" tickFormatter={(v) => `${Math.round(v * 100)}%`} tick={TICK} axisLine={false} tickLine={false} domain={[(min: number) => Math.min(-0.1, min), (max: number) => Math.max(0.5, max)]} />
-          <YAxis type="category" dataKey="name" width={210} tick={{ fontSize: 12, fill: "var(--text-body)" }} axisLine={false} tickLine={false} />
-          <ReferenceLine x={0} stroke="var(--text-muted)" strokeWidth={1} />
-          <ReferenceLine x={buffer} stroke="var(--warning)" strokeDasharray="4 4" label={{ value: "Watch", position: "top", fontSize: 10, fill: "var(--warning)" }} />
-          <Tooltip
-            cursor={{ fill: "var(--hover)" }}
-            contentStyle={tooltipStyle}
-            formatter={(v, _n, item) => [`${(Number(v) * 100).toFixed(1)}% headroom`, (item?.payload as HeadroomDatum)?.detail]}
-          />
-          <Bar dataKey="headroom" radius={[0, 2, 2, 0]} barSize={16} {...ANIM}>
-            {rows.map((r) => (
-              <Cell key={r.name} fill={STATUS_FILL[r.status]} />
-            ))}
-            <LabelList dataKey="headroom" position="right" formatter={(v: unknown) => `${Math.round(Number(v) * 100)}%`} style={{ fontSize: 11, fill: "var(--text-body)", fontVariantNumeric: "tabular-nums" }} />
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
+    <ChartOrTable table={table}>
+      <div style={{ height }} className="w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 44, top: 20, bottom: 8 }}>
+            <CartesianGrid horizontal={false} vertical stroke="var(--line)" />
+            <XAxis type="number" tickFormatter={(v) => `${Math.round(v * 100)}%`} tick={TICK} axisLine={false} tickLine={false} domain={[(min: number) => Math.min(-0.1, min), (max: number) => Math.max(0.5, max)]} />
+            <YAxis type="category" dataKey="name" width={210} tick={{ fontSize: 12, fill: "var(--text-body)" }} axisLine={false} tickLine={false} />
+            <ReferenceLine x={0} stroke="var(--text-muted)" strokeWidth={1} />
+            <ReferenceLine x={buffer} stroke="var(--warning)" strokeDasharray="4 4" label={{ value: "Watch", position: "top", fontSize: 10, fill: "var(--warning)" }} />
+            <Tooltip
+              cursor={{ fill: "var(--hover)" }}
+              contentStyle={tooltipStyle}
+              formatter={(v, _n, item) => [`${(Number(v) * 100).toFixed(1)}% headroom`, (item?.payload as HeadroomDatum)?.detail]}
+            />
+            <Bar dataKey="headroom" radius={[0, 2, 2, 0]} barSize={16} {...ANIM}>
+              {rows.map((r) => (
+                <Cell key={r.name} fill={STATUS_FILL[r.status]} />
+              ))}
+              <LabelList dataKey="headroom" position="right" formatter={(v: unknown) => `${Math.round(Number(v) * 100)}%`} style={{ fontSize: 11, fill: "var(--text-body)", fontVariantNumeric: "tabular-nums" }} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </ChartOrTable>
   )
 }
 
@@ -91,25 +102,33 @@ export function TrendChart({ data, kind, operator }: { data: TrendDatum[]; kind:
         </g>
       )
     }
+  const table = {
+    caption: `Covenant result against its ${operator === "max" ? "maximum" : "minimum"} threshold by test date`,
+    headers: ["Test date", "Result", "Projected", "Threshold"],
+    numeric: [false, true, true, true],
+    rows: data.map((d) => [fmtDate(d.date), d.actual === null ? "" : fmtFull(d.actual), d.projected === null ? "" : fmtFull(d.projected), fmtFull(d.threshold)]),
+  }
   return (
-    <div className="h-56 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={rows} margin={{ left: 4, right: 48, top: 12, bottom: 4 }}>
-          <CartesianGrid {...GRID} />
-          <XAxis dataKey="date" tickFormatter={short} tick={TICK} axisLine={false} tickLine={false} />
-          <YAxis tickFormatter={fmt} tick={TICK} axisLine={false} tickLine={false} width={64} domain={[bottom, top]} allowDataOverflow />
-          <Tooltip
-            contentStyle={tooltipStyle}
-            labelFormatter={(l) => `Test date ${l}`}
-            formatter={(v, name) => [fmtFull(Number(v)), name === "threshold" ? `Threshold (${operator === "max" ? "maximum" : "minimum"})` : name === "actual" ? "Result" : "Projected"]}
-          />
-          <Area type="stepAfter" dataKey="band" tooltipType="none" stroke="none" fill="var(--negative)" fillOpacity={0.08} isAnimationActive={false} activeDot={false} />
-          <Line type="stepAfter" dataKey="threshold" stroke="var(--text-muted)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} activeDot={false} isAnimationActive={false} />
-          <Line type="monotone" dataKey="actual" stroke="var(--chart-1)" strokeWidth={2} dot={endDot(lastProjected > lastActual ? -1 : lastActual, "actual")} connectNulls={false} {...ANIM} />
-          <Line type="monotone" dataKey="projected" stroke="var(--chart-1)" strokeWidth={2} strokeDasharray="6 4" dot={endDot(lastProjected, "projected")} connectNulls {...ANIM} />
-        </ComposedChart>
-      </ResponsiveContainer>
-    </div>
+    <ChartOrTable table={table}>
+      <div className="h-56 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={rows} margin={{ left: 4, right: 48, top: 12, bottom: 4 }}>
+            <CartesianGrid {...GRID} />
+            <XAxis dataKey="date" tickFormatter={short} tick={TICK} axisLine={false} tickLine={false} />
+            <YAxis tickFormatter={fmt} tick={TICK} axisLine={false} tickLine={false} width={64} domain={[bottom, top]} allowDataOverflow />
+            <Tooltip
+              contentStyle={tooltipStyle}
+              labelFormatter={(l) => `Test date ${l}`}
+              formatter={(v, name) => [fmtFull(Number(v)), name === "threshold" ? `Threshold (${operator === "max" ? "maximum" : "minimum"})` : name === "actual" ? "Result" : "Projected"]}
+            />
+            <Area type="stepAfter" dataKey="band" tooltipType="none" stroke="none" fill="var(--negative)" fillOpacity={0.08} isAnimationActive={false} activeDot={false} />
+            <Line type="stepAfter" dataKey="threshold" stroke="var(--text-muted)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} activeDot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="actual" stroke="var(--chart-1)" strokeWidth={2} dot={endDot(lastProjected > lastActual ? -1 : lastActual, "actual")} connectNulls={false} {...ANIM} />
+            <Line type="monotone" dataKey="projected" stroke="var(--chart-1)" strokeWidth={2} strokeDasharray="6 4" dot={endDot(lastProjected, "projected")} connectNulls {...ANIM} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </ChartOrTable>
   )
 }
 
@@ -119,20 +138,28 @@ export type ExposureDatum = { name: string; compliant: number; watch: number; br
 export function ExposureChart({ data }: { data: ExposureDatum[] }) {
   const money = useMoney()
   const height = Math.max(140, data.length * 36 + 40)
+  const table = {
+    caption: "Outstanding exposure by borrower, split by the worst current covenant status",
+    headers: ["Borrower", "Compliant", "Watch", "Breach", "Data needed"],
+    numeric: [false, true, true, true, true],
+    rows: data.map((d) => [d.name, money.fmtCurrency(d.compliant), money.fmtCurrency(d.watch), money.fmtCurrency(d.breach), money.fmtCurrency(d.unknown)]),
+  }
   return (
-    <div style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24, top: 8, bottom: 8 }}>
-          <CartesianGrid horizontal={false} vertical stroke="var(--line)" />
-          <XAxis type="number" tickFormatter={(v) => money.fmtAxis(v)} tick={TICK} axisLine={false} tickLine={false} />
-          <YAxis type="category" dataKey="name" width={200} tick={{ fontSize: 12, fill: "var(--text-body)" }} axisLine={false} tickLine={false} />
-          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [money.fmtCurrency(Number(v)), String(n)]} cursor={{ fill: "var(--hover)" }} />
-          <Bar dataKey="compliant" name="Compliant" stackId="a" fill="var(--positive)" barSize={16} />
-          <Bar dataKey="watch" name="Watch" stackId="a" fill="var(--warning)" barSize={16} />
-          <Bar dataKey="breach" name="Breach" stackId="a" fill="var(--negative)" barSize={16} />
-          <Bar dataKey="unknown" name="Data needed" stackId="a" fill="var(--chart-other)" barSize={16} radius={[0, 2, 2, 0]} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
+    <ChartOrTable table={table}>
+      <div style={{ height }} className="w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24, top: 8, bottom: 8 }}>
+            <CartesianGrid horizontal={false} vertical stroke="var(--line)" />
+            <XAxis type="number" tickFormatter={(v) => money.fmtAxis(v)} tick={TICK} axisLine={false} tickLine={false} />
+            <YAxis type="category" dataKey="name" width={200} tick={{ fontSize: 12, fill: "var(--text-body)" }} axisLine={false} tickLine={false} />
+            <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [money.fmtCurrency(Number(v)), String(n)]} cursor={{ fill: "var(--hover)" }} />
+            <Bar dataKey="compliant" name="Compliant" stackId="a" fill="var(--positive)" barSize={16} />
+            <Bar dataKey="watch" name="Watch" stackId="a" fill="var(--warning)" barSize={16} />
+            <Bar dataKey="breach" name="Breach" stackId="a" fill="var(--negative)" barSize={16} />
+            <Bar dataKey="unknown" name="Data needed" stackId="a" fill="var(--chart-other)" barSize={16} radius={[0, 2, 2, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </ChartOrTable>
   )
 }

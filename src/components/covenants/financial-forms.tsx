@@ -94,7 +94,7 @@ export function PeriodForm({ borrowers, initial }: { borrowers: BorrowerOpt[]; i
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-5">
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <BorrowerSelect borrowers={borrowers} value={initial?.borrowerId} id="p-borrower" />
         <Field label="Period end" htmlFor="p-end">
           <Input id="p-end" name="period_end" type="date" defaultValue={initial?.periodEnd ?? ""} required />
