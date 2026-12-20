@@ -40,11 +40,11 @@ export function CertificateDocument({
   const forecast = cert.kind === "forecast"
   const adjustments = snap.periods.flatMap((p) => (p.adjustments ?? []).map((a) => ({ ...a, period: formatPeriodLabel(p.periodEnd, p.periodMonths) })))
   return (
-    <article className="mx-auto w-full max-w-4xl space-y-6 rounded-lg border bg-card p-8 print:border-0 print:p-0">
+    <article className="document-surface mx-auto w-full max-w-4xl space-y-6 rounded-[12px] border bg-card p-8 font-document text-[15px] text-foreground print:border-0 print:p-0 [&_table]:font-sans [&_table]:text-[13px]">
         <header className="flex items-start justify-between gap-4 border-b pb-5">
           <div className="space-y-1">
-            <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{forecast ? "Forward covenant forecast" : "Compliance certificate"}</p>
-            <h1 className="font-heading text-2xl font-semibold tracking-tight">{snap.facility.name}</h1>
+            <p className="text-xs font-semibold uppercase tracking-[2px] text-gold-text">{forecast ? "Forward covenant forecast" : "Compliance certificate"}</p>
+            <h1 className="font-document text-[30px] font-medium leading-tight text-text-primary">{snap.facility.name}</h1>
             <p className="text-sm text-muted-foreground">
               {snap.facility.borrower}
               {snap.facility.lender ? ` to ${snap.facility.lender}` : ""} · Test date {fmtDate(snap.testDate)}
@@ -81,7 +81,7 @@ export function CertificateDocument({
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-heading text-lg font-semibold">Covenant results</h2>
+          <h2 className="font-document text-xl font-medium text-text-primary">Covenant results</h2>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -110,7 +110,7 @@ export function CertificateDocument({
         </section>
 
         <section className="space-y-4">
-          <h2 className="font-heading text-lg font-semibold">Calculations</h2>
+          <h2 className="font-document text-xl font-medium text-text-primary">Calculations</h2>
           {snap.results.map((r) => (
             <div key={r.covenantId} className="space-y-1.5 rounded-md border p-3" data-print-avoid>
               <p className="text-sm font-medium">{r.label}</p>
@@ -143,7 +143,7 @@ export function CertificateDocument({
 
         {snap.forecast && (
           <section className="space-y-2" data-print-avoid>
-            <h2 className="font-heading text-lg font-semibold">Scenario: {snap.forecast.scenario}</h2>
+            <h2 className="font-document text-xl font-medium text-text-primary">Scenario: {snap.forecast.scenario}</h2>
             <p className="text-xs text-muted-foreground">{snap.forecast.note}</p>
             <table className="w-full text-sm">
               <tbody className="divide-y">
@@ -160,7 +160,7 @@ export function CertificateDocument({
 
         {adjustments.length > 0 && (
           <section className="space-y-2" data-print-avoid>
-            <h2 className="font-heading text-lg font-semibold">EBITDA adjustments claimed</h2>
+            <h2 className="font-document text-xl font-medium text-text-primary">EBITDA adjustments claimed</h2>
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
@@ -186,7 +186,7 @@ export function CertificateDocument({
         )}
 
         <section className="space-y-2" data-print-avoid>
-          <h2 className="font-heading text-lg font-semibold">Figures used</h2>
+          <h2 className="font-document text-xl font-medium text-text-primary">Figures used</h2>
           <p className="text-xs text-muted-foreground">US dollars. Flows are each period&apos;s own activity; balances are at period end.</p>
           <div className="overflow-x-auto">
             <table className="w-full min-w-max text-xs">
