@@ -93,7 +93,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
                 {cert.lenderStatus === "returned" && <span className="font-medium text-negative">Returned by the lender on {fmtDate((cert.lenderDecidedAt ?? "").slice(0, 10))}.</span>}
               </p>
             )}
-            {cert.lenderNote && <p className="rounded-md border bg-muted/40 px-3 py-2"><span className="font-medium">Lender&apos;s note: </span>{cert.lenderNote}</p>}
+            {cert.lenderNote && <p className="rounded-md border px-3 py-2"><span className="font-medium">Lender&apos;s note: </span>{cert.lenderNote}</p>}
             {cert.lenderStatus === "returned" && <p className="text-xs text-muted-foreground">Withdraw this certificate, correct the figures and prepare a new one.</p>}
             {cert.submittedAt && (
               <div className="space-y-2">

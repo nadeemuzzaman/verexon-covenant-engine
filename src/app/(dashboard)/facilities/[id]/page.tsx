@@ -167,7 +167,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                     )}
                     <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">Calculation:</span> {def.formula}.</p>
                     {v.covenant.definition && (
-                      <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                      <p className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
                         <span className="font-medium text-foreground">Agreement wording: </span>
                         {v.covenant.definition}
                       </p>

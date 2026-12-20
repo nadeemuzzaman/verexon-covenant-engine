@@ -168,7 +168,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           ) : (
             <table className="w-full min-w-max text-sm">
               <thead>
-                <tr className="border-y bg-muted/30">
+                <tr className="border-y">
                   <th className="sticky left-0 z-10 bg-card px-4 py-2 text-left font-medium">Covenant</th>
                   {dates.map((d) => (
                     <th key={d} className="px-3 py-2 text-right font-medium tabular-nums">{fmtDate(d)}</th>
@@ -212,7 +212,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           <CardContent className="overflow-x-auto p-0">
             <table className="w-full min-w-max text-sm">
               <thead>
-                <tr className="border-y bg-muted/30">
+                <tr className="border-y">
                   <th className="px-4 py-2 text-left font-medium">Covenant</th>
                   {presetRuns.map((p) => (
                     <th key={p.key} className="px-3 py-2 text-right font-medium">{p.name}</th>

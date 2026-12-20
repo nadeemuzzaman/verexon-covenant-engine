@@ -69,7 +69,7 @@ export default async function SharedCertificatePage({ params }: { params: Promis
           {c.status === "withdrawn" && <p className="font-medium">The borrower has withdrawn this certificate. A corrected one may follow.</p>}
           {c.lender_status === "accepted" && <p className="font-medium text-positive">You accepted this certificate on {fmtDate((c.lender_decided_at ?? "").slice(0, 10))}.</p>}
           {c.lender_status === "returned" && <p className="font-medium text-negative">You returned this certificate on {fmtDate((c.lender_decided_at ?? "").slice(0, 10))}.</p>}
-          {c.lender_note && <p className="rounded-md border bg-muted/40 px-3 py-2"><span className="font-medium">Your note: </span>{c.lender_note}</p>}
+          {c.lender_note && <p className="rounded-md border px-3 py-2"><span className="font-medium">Your note: </span>{c.lender_note}</p>}
           {canDecide && <LenderDecisionForm certificateId={c.id} />}
 
           <div className="space-y-2">

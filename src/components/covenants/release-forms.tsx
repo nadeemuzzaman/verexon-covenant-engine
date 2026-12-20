@@ -71,7 +71,7 @@ export function DefinitionForm({ facilityId, definition }: { facilityId: string;
       </div>
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-muted/40 text-xs text-muted-foreground">
+          <thead className="text-xs text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left font-medium">Kind of add-back</th>
               <th className="px-3 py-2 text-left font-medium">Treatment</th>

@@ -126,7 +126,7 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
           <Input id="c-threshold" name="threshold" inputMode="decimal" key={metric} defaultValue={covenant?.metric === metric ? covenant.threshold : def.defaultThreshold} required />
         </Field>
       </div>
-      <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+      <p className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">Calculation: </span>
         {def.formula}. {def.purpose}
       </p>

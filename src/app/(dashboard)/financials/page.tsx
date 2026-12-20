@@ -118,7 +118,7 @@ export default async function FinancialsPage({ searchParams }: { searchParams: P
             <CardContent className="overflow-x-auto p-0">
               <table className="w-full min-w-max text-sm">
                 <thead>
-                  <tr className="border-y bg-muted/30">
+                  <tr className="border-y">
                     <th className="sticky left-0 z-10 bg-card px-4 py-2 text-left font-medium">Line item</th>
                     {periods.map((p) => {
                       const issues = (data.issues.get(p.id) ?? []).filter((i) => i.severity === "warning")

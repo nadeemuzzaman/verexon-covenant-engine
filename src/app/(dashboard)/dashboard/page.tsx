@@ -161,7 +161,7 @@ export default async function DashboardPage() {
               <p className="px-6 pb-4 text-sm text-muted-foreground">Nothing needs attention. Every covenant tested is compliant with headroom above the watch buffer, and no inputs are waiting for review.</p>
             ) : (
               briefing.map((b, i) => (
-                <Link key={i} href={b.href} className="group flex gap-3 px-6 py-2.5 hover:bg-muted/40">
+                <Link key={i} href={b.href} className="group flex gap-3 px-6 py-2.5 hover:shadow-[inset_2px_0_0_var(--gold)]">
                   <span className="mt-0.5">{ICON[b.severity]}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium">{b.title}</span>
