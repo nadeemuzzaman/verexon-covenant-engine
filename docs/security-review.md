@@ -21,7 +21,7 @@ Checklist: product-principles.md, "Security against AI-assisted attackers" and "
 | Backups | Partial: manual copies in `cov_backup` before each migration; daily backups need Supabase Pro (first paid step) |
 
 Open items (owner decisions, not code):
-- The GitHub repository is public; the principle says repositories stay private. Changing visibility is the owner's call.
-- Supabase leaked-password protection is off (owner's decision pending).
+- The GitHub repository is still public: the owner approved making it private on 20 Dec, but repository settings can't be changed from the build environment, so the owner makes the switch on GitHub.
+- Supabase leaked-password protection needs the Pro plan (refused on the free plan, 20 Dec). Until then the app checks new passwords itself against Have I Been Pwned (k-anonymity: only the first five characters of the hash leave the server) on sign-up and password change. Turn on Supabase's own check after the Pro upgrade.
 - Rate limits on sign-in come from Supabase Auth; app-level limits on uploads and exports are a follow-up (CFO Suite has a pattern in `src/lib/rate-limit.ts`).
 - Dependency and secret scanning in CI (Dependabot, gitleaks) not yet set up.
