@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { PageHeader } from "@/components/shared/page-header"
 import { SampleBadge, StatusBadge } from "@/components/covenants/status-badge"
 import { TrendChart, type TrendDatum } from "@/components/covenants/charts"
+import { FigureSources } from "@/components/covenants/figure-sources"
 import { CovenantForm, CureForm, FacilityForm } from "@/components/covenants/forms"
 import { DeleteCovenantButton, DeleteCureButton, DeleteFacilityButton } from "@/components/covenants/delete-buttons"
 import { DefinitionForm, DeleteDefinitionButton, LenderInviteForm, RevokeLenderButton } from "@/components/covenants/release-forms"
@@ -31,6 +32,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
   if (!facility) notFound()
   const borrower = data.borrowers.find((b) => b.id === facility.borrowerId)
   const views = data.views.filter((v) => v.facility.id === id)
+  const borrowerPeriods = data.periods.filter((p) => p.borrowerId === facility.borrowerId)
   const money = makeMoneyFormatters({ units: data.ctx.displayUnits })
   const buffer = effectiveWatchBuffer(data.ctx)
   const manage = canManage(data.ctx)
@@ -136,16 +138,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                       </p>
                     )}
                     {shown.components.length > 0 && (
-                      <table className="w-full text-sm">
-                        <tbody className="divide-y">
-                          {shown.components.map((comp, i) => (
-                            <tr key={i}>
-                              <td className="py-1.5 text-muted-foreground">{comp.label}</td>
-                              <td className="py-1.5 text-right tabular-nums">{money.fmtCurrency(comp.value)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      <FigureSources components={shown.components} result={shown} periods={borrowerPeriods} fmt={money.fmtCurrency} />
                     )}
                     {shown.provisional && shown.provisional.length > 0 && (
                       <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
