@@ -13,6 +13,6 @@ Automated sweep: no screen scrolls sideways at either width in either theme, and
 | 5. Comparison present | Met | Results always shown against the threshold in force and as headroom; KPI tiles carry a status. |
 | 6. Annotations explain the move | Met | Trend charts label the latest value, shade the breach zone and draw the threshold as a step line. |
 | 7. Print-perfect | Met | Certificates render as a light EB Garamond document in both themes and when printed. |
-| 8. Beyond decks | Met in part | "View as table" on every chart; review status on every certificate; projections redraw by scenario. Drill-down from a figure to its source rows is the next step. |
+| 8. Beyond decks | Met | "View as table" on every chart; review status on every certificate; projections redraw by scenario. Every figure read from the inputs opens to its source periods (added 21 Dec 2026). |
 
 Tablet fixes made in this review: the financial-input and forward-headroom forms use two or three columns on tablet instead of four squeezed ones. The settings section tabs scroll sideways on tablet, which is intended.
