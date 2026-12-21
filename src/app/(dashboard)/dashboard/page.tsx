@@ -7,7 +7,8 @@ import { buttonVariants } from "@/components/ui/button"
 import { PageHeader } from "@/components/shared/page-header"
 import { KpiTile } from "@/components/shared/kpi-tile"
 import { StatusBadge } from "@/components/covenants/status-badge"
-import { ExposureChart, HeadroomChart, type ExposureDatum, type HeadroomDatum } from "@/components/covenants/charts"
+import { ExposureChart, HeadroomChart, MaturityChart, type ExposureDatum, type HeadroomDatum } from "@/components/covenants/charts"
+import { maturityTitle, maturityWall } from "@/lib/covenants/maturity"
 import { exposureTitle, headroomTitle } from "@/lib/covenants/chart-titles"
 import { ClearSampleButton, LoadSampleButton } from "@/components/covenants/sample-controls"
 import { getWorkspaceData, unreviewedWarnings, worstFirst } from "@/lib/data"
@@ -101,6 +102,8 @@ export default async function DashboardPage() {
       detail: `${fmtMetric(v.covenant.metric, v.current!.value, money.fmtCurrencyCompact)} vs ${thresholdText(v.covenant.metric, v.current!.threshold, money.fmtCurrencyCompact)} at ${fmtDate(v.current!.testDate)}`,
     }))
 
+  const wall = maturityWall(data.facilities, data.today)
+  const nearYear = String(Number(data.today.slice(0, 4)) + 2)
   const exposure: ExposureDatum[] = lender
     ? data.borrowers
         .map((b) => {
@@ -188,6 +191,21 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {lender && wall.total > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">{maturityTitle(wall, money.fmtCurrencyCompact)}</CardTitle>
+            <CardDescription>
+              Outstanding by the year each facility matures, {money.unitLabel}. Amber bars fall within the next 24 months.
+              {wall.undated > 0 && ` ${money.fmtCurrencyCompact(wall.undated)} has no maturity date; add it on the facility.`}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <MaturityChart data={wall.buckets} nearYear={nearYear} />
+          </CardContent>
+        </Card>
+      )}
 
       {lender && headroom.length > 0 && (
         <Card>

@@ -163,3 +163,36 @@ export function ExposureChart({ data }: { data: ExposureDatum[] }) {
     </ChartOrTable>
   )
 }
+
+export type MaturityDatum = { year: string; outstanding: number; facilities: number }
+
+/** Lender maturity wall: outstanding exposure by the year it matures. */
+export function MaturityChart({ data, nearYear }: { data: MaturityDatum[]; nearYear: string }) {
+  const money = useMoney()
+  const table = {
+    caption: "Outstanding exposure by maturity year",
+    headers: ["Maturity year", "Outstanding", "Facilities"],
+    numeric: [false, true, true],
+    rows: data.map((d) => [d.year, money.fmtCurrency(d.outstanding), d.facilities]),
+  }
+  return (
+    <ChartOrTable table={table}>
+      <div className="h-56 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ left: 4, right: 12, top: 20, bottom: 4 }}>
+            <CartesianGrid {...GRID} />
+            <XAxis dataKey="year" tick={TICK} axisLine={false} tickLine={false} />
+            <YAxis tickFormatter={(v) => money.fmtAxis(v)} tick={TICK} axisLine={false} tickLine={false} width={64} />
+            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--hover)" }} formatter={(v, _n, item) => [money.fmtCurrency(Number(v)), `${(item?.payload as MaturityDatum)?.facilities ?? 0} facilities`]} />
+            <Bar dataKey="outstanding" radius={[2, 2, 0, 0]} barSize={28} {...ANIM}>
+              {data.map((d) => (
+                <Cell key={d.year} fill={d.year <= nearYear ? "var(--warning)" : "var(--chart-1)"} />
+              ))}
+              <LabelList dataKey="outstanding" position="top" formatter={(v: unknown) => money.fmtCurrencyCompact(Number(v))} style={{ fontSize: 11, fill: "var(--text-body)", fontVariantNumeric: "tabular-nums" }} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </ChartOrTable>
+  )
+}
