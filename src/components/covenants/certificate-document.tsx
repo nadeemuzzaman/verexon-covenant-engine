@@ -2,6 +2,7 @@
 // by the lender's shared view, so both sides read exactly the same record.
 
 import { BrandMark } from "@/components/brand-mark"
+import { DocStyleControl } from "@/components/covenants/doc-style-control"
 import { StatusBadge } from "@/components/covenants/status-badge"
 import type { Certificate } from "@/lib/data"
 import { FIELD_LABELS, formatPeriodLabel } from "@/lib/covenants/periods"
@@ -40,7 +41,11 @@ export function CertificateDocument({
   const forecast = cert.kind === "forecast"
   const adjustments = snap.periods.flatMap((p) => (p.adjustments ?? []).map((a) => ({ ...a, period: formatPeriodLabel(p.periodEnd, p.periodMonths) })))
   return (
-    <article className="document-surface mx-auto w-full max-w-4xl space-y-6 rounded-[12px] border bg-card p-8 font-document text-[15px] text-foreground print:border-0 print:p-0 [&_table]:font-sans [&_table]:text-[13px]">
+    <>
+    <div className="mx-auto mb-3 flex w-full max-w-4xl justify-end print:hidden" data-print-hide>
+      <DocStyleControl />
+    </div>
+    <article data-doc-root data-doc-style="dark" className="dark mx-auto w-full max-w-4xl space-y-6 rounded-[12px] border bg-card p-8 font-document text-[15px] text-foreground print:border-0 print:p-0 [&_table]:font-sans [&_table]:text-[13px]">
         <header className="flex items-start justify-between gap-4 border-b pb-5">
           <div className="space-y-1">
             <p className="text-xs font-semibold uppercase tracking-[2px] text-gold-text">{forecast ? "Forward covenant forecast" : "Compliance certificate"}</p>
@@ -246,5 +251,6 @@ export function CertificateDocument({
           <p>Reference {cert.id.slice(0, 8).toUpperCase()}{cert.inputsHash ? ` · Inputs fingerprint ${cert.inputsHash.slice(0, 12)}` : ""}</p>
         </footer>
     </article>
+    </>
   )
 }

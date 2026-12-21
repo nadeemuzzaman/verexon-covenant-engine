@@ -159,6 +159,8 @@
     @apply bg-background text-foreground;
     /* Figures line up in tables, KPI tiles and chart labels. */
     font-variant-numeric: tabular-nums lining-nums;
+    /* Manrope turns "(c)" into a copyright sign; clause references need the letters. */
+    font-variant-ligatures: none;
   }
   html {
     @apply font-sans;
@@ -239,5 +241,17 @@ html[data-reduce-motion="on"] *::after {
   }
   [data-print-avoid] {
     break-inside: avoid;
+  }
+  /* PDF in the dark document style, when chosen on a certificate. */
+  html.print-doc-dark,
+  html.print-doc-dark body {
+    background: #0b0a07 !important;
+    color: #ececec !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  html.print-doc-dark [data-doc-root] {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
