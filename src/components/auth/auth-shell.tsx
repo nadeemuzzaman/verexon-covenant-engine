@@ -6,7 +6,6 @@ export { FormMessage } from "@/components/auth/form-message"
 const PILLARS = [
   { title: "Every test, ahead of time", body: "Leverage, cover, liquidity and net worth tested on each date, with headroom and early warning from your projections." },
   { title: "Certificates you can sign", body: "Compliance certificates built from checked figures, reviewed and approved in the workspace, with a full audit trail." },
-  { title: "Private by design", body: "Each company works in its own workspace. No other client can see your figures." },
 ]
 
 /**
