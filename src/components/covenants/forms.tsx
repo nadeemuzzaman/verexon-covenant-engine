@@ -6,7 +6,8 @@ import { useActionState, useState } from "react"
 import { Loader2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { saveBorrowerAction, saveCovenantAction, saveCureAction, saveFacilityAction } from "@/app/(dashboard)/actions"
+import { saveBorrowerAction, saveBorrowerRatingAction, saveCovenantAction, saveCureAction, saveFacilityAction } from "@/app/(dashboard)/actions"
+import { RISK_RATINGS } from "@/lib/covenants/watchlist"
 import { METRIC_LIST, METRICS } from "@/lib/covenants/metrics"
 import type { Covenant, EbitdaDefinition, MetricKey } from "@/lib/covenants/types"
 import type { Borrower, Facility } from "@/lib/data"
@@ -36,6 +37,36 @@ export function BorrowerForm({ borrower, onDone }: { borrower?: Borrower; onDone
       </Field>
       <Submit pending={pending} label={borrower ? "Save" : "Add borrower"} />
       <FormResult state={state} className="sm:col-span-3" />
+    </form>
+  )
+}
+
+/** Lender's grade and watchlist flag for one borrower. The reason is required on the watchlist. */
+export function BorrowerRatingForm({ borrower }: { borrower: Borrower }) {
+  const [state, action, pending] = useActionState(saveBorrowerRatingAction, undefined)
+  const [formRef, onSubmit] = useFormSubmit(action, state)
+  const id = borrower.id.slice(0, 8)
+  return (
+    <form ref={formRef} onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[200px_1fr] sm:items-start">
+      <input type="hidden" name="id" value={borrower.id} />
+      <Field label="Risk rating" htmlFor={`r-${id}`}>
+        <select id={`r-${id}`} name="risk_rating" className={selectCls} defaultValue={borrower.riskRating ?? ""}>
+          <option value="">Not rated</option>
+          {RISK_RATINGS.map((r) => (
+            <option key={r.value} value={r.value}>{r.label}</option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Reason (kept with the record)" htmlFor={`w-${id}`} hint="Required when the borrower is on the watchlist.">
+        <textarea id={`w-${id}`} name="watch_reason" className={textareaCls} rows={2} maxLength={500} defaultValue={borrower.watchReason ?? ""} />
+      </Field>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="on_watchlist" defaultChecked={borrower.onWatchlist} className="size-4" /> On the watchlist
+      </label>
+      <div className="flex items-center gap-3 sm:col-span-2">
+        <Submit pending={pending} label="Save rating" />
+        <FormResult state={state} />
+      </div>
     </form>
   )
 }

@@ -27,6 +27,7 @@ const ENTITY: Record<string, string> = {
 const ACTION: Record<string, string> = { insert: "added", update: "changed", delete: "deleted" }
 
 const FIELD_LABEL: Record<string, string> = {
+  risk_rating: "risk rating", on_watchlist: "watchlist", watch_reason: "watchlist reason", rated_at: "rated on", rated_by: "rated by",
   reviewed_by: "reviewed by", reviewed_at: "reviewed on", approved_by: "approved by", approved_at: "approved on",
   prepared_by: "prepared by", prepared_at: "prepared on", review_note: "review note", first_test_date: "first test date",
   equity_cure_allowed: "equity cure allowed", max_cures: "cures allowed", step_downs: "step-downs", watch_buffer_pct: "watch buffer (%)",
