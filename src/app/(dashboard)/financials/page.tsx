@@ -1,4 +1,6 @@
 import type { Metadata } from "next"
+import { EvidenceBadge } from "@/components/covenants/evidence-badge"
+import { periodGrade } from "@/lib/covenants/evidence"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { AlertTriangleIcon, CheckCircle2Icon, InfoIcon, PencilIcon, PlusIcon } from "lucide-react"
@@ -125,9 +127,10 @@ export default async function FinancialsPage({ searchParams }: { searchParams: P
                       return (
                         <th key={p.id} className={cn("px-3 py-2 text-right align-bottom font-medium", p.isProjection && "bg-chart-1/5")}>
                           <div className="tabular-nums">{formatPeriodLabel(p.periodEnd, p.periodMonths)}</div>
-                          <div className="text-[11px] font-normal text-muted-foreground">
+                          <div className="flex items-center justify-end gap-1.5 text-[11px] font-normal text-muted-foreground">
                             {p.isProjection ? "Projection · " : ""}
                             {SOURCE[p.source]}
+                            <EvidenceBadge grade={periodGrade(p)} />
                           </div>
                           <div className="mt-0.5 text-[11px] font-normal">
                             {issues.length === 0 ? (
