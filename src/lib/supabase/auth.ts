@@ -7,17 +7,20 @@
 // Any one layer alone would be enough to keep data private; together they make
 // it hard for a future change to open a page or endpoint by accident.
 
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { createServerClient } from "@supabase/ssr"
 import type { User } from "@supabase/supabase-js"
 import { authConfig, isEmailAllowed } from "@/lib/auth/config"
+import { sessionCookieOptions } from "@/lib/auth/shared-session"
 
 export async function createSupabaseServerClient() {
   const cfg = authConfig()
   if (!cfg.configured) return null
   const cookieStore = await cookies()
+  const cookieOptions = sessionCookieOptions((await headers()).get("host"))
   return createServerClient(cfg.url, cfg.anonKey, {
+    cookieOptions,
     // Every Covenant Engine table and RPC lives in the suite schema `cov`
     // (migration cov_0004). Auth calls are unaffected by this setting.
     db: { schema: "cov" },
