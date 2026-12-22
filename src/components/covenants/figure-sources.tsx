@@ -2,6 +2,9 @@ import Link from "next/link"
 import { ChevronRightIcon } from "lucide-react"
 import { formatPeriodLabel } from "@/lib/covenants/periods"
 import { SOURCE_LABEL, sourceTrail } from "@/lib/covenants/source-rows"
+import { figureGrade, periodGrade } from "@/lib/covenants/evidence"
+import { weakest } from "@/lib/trust/evidence"
+import { EvidenceBadge } from "@/components/covenants/evidence-badge"
 import type { Component, FinancialPeriod, TestResult } from "@/lib/covenants/types"
 
 /**
@@ -24,9 +27,17 @@ export function FigureSources({
     <div className="divide-y text-sm">
       {components.map((comp, i) => {
         const trail = sourceTrail(comp, result, periods)
+        const used = periods.filter((p) => result.periodIds.includes(p.id))
+        // Read from inputs: the periods' grade. Itemised add-backs and equity cures are
+        // entered by a person: stated at best. Anything else is worked out: inference.
+        const entered = (!!comp.basis && !comp.field) || /^Equity cure/.test(comp.label)
+        const grade = trail ? figureGrade(trail.rows, false) : entered ? weakest(figureGrade(used, false) ?? "stated", "stated") : figureGrade(used, true)
         const line = (
           <>
-            <span className="text-muted-foreground">{comp.label}</span>
+            <span className="flex items-baseline gap-2 text-muted-foreground">
+              {comp.label}
+              {grade && <EvidenceBadge grade={grade} />}
+            </span>
             <span className="tabular-nums">{fmt(comp.value)}</span>
           </>
         )
@@ -43,6 +54,7 @@ export function FigureSources({
               <span className="flex items-baseline gap-1">
                 <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 self-center text-muted-foreground transition-transform group-open:rotate-90" />
                 <span className="text-muted-foreground underline decoration-dotted underline-offset-4 group-hover:text-foreground">{comp.label}</span>
+                {grade && <EvidenceBadge grade={grade} className="ml-1 self-center" />}
               </span>
               <span className="tabular-nums">{fmt(comp.value)}</span>
             </summary>
@@ -66,8 +78,11 @@ export function FigureSources({
                         {r.isProjection && <span className="text-muted-foreground"> · projected</span>}
                       </td>
                       <td className="px-2 py-1.5 text-muted-foreground">
-                        {SOURCE_LABEL[r.source]}
-                        {r.reviewed ? " · reviewed" : ""}
+                        <span className="inline-flex items-center gap-1.5">
+                          {SOURCE_LABEL[r.source]}
+                          {r.reviewed ? " · reviewed" : ""}
+                          <EvidenceBadge grade={periodGrade(r)} />
+                        </span>
                       </td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{r.value === null ? "Blank" : fmt(r.value)}</td>
                     </tr>
