@@ -9,6 +9,7 @@ import { KpiTile } from "@/components/shared/kpi-tile"
 import { StatusBadge } from "@/components/covenants/status-badge"
 import { ExposureChart, HeadroomChart, MaturityChart, type ExposureDatum, type HeadroomDatum } from "@/components/covenants/charts"
 import { maturityTitle, maturityWall } from "@/lib/covenants/maturity"
+import { buildWatchlist, ratingLabel } from "@/lib/covenants/watchlist"
 import { exposureTitle, headroomTitle } from "@/lib/covenants/chart-titles"
 import { ClearSampleButton, LoadSampleButton } from "@/components/covenants/sample-controls"
 import { getWorkspaceData, unreviewedWarnings, worstFirst } from "@/lib/data"
@@ -103,6 +104,22 @@ export default async function DashboardPage() {
     }))
 
   const wall = maturityWall(data.facilities, data.today)
+  const watchlist = lender
+    ? buildWatchlist(
+        data.borrowers.map((b) => {
+          const bv = active.filter((v) => v.borrower.id === b.id)
+          return {
+            borrowerId: b.id,
+            name: b.name.replace(/ \(sample\)$/, ""),
+            onWatchlist: b.onWatchlist,
+            riskRating: b.riskRating,
+            current: bv.map((v) => v.current?.status ?? "not_available"),
+            projectedBreach: bv.some((v) => v.results.some((r) => r.testDate > data.today && r.status === "breach")),
+          }
+        }),
+      )
+    : []
+  const watchReasonOf = new Map(data.borrowers.map((b) => [b.id, b.watchReason]))
   const nearYear = String(Number(data.today.slice(0, 4)) + 2)
   const exposure: ExposureDatum[] = lender
     ? data.borrowers
@@ -191,6 +208,47 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {lender && data.borrowers.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              {watchlist.length === 0
+                ? "No borrower is on the watchlist or shows covenant stress"
+                : `${watchlist.filter((w) => w.onWatchlist).length} on the watchlist; ${watchlist.filter((w) => w.suggested).length} more suggested by covenant results`}
+            </CardTitle>
+            <CardDescription>Suggestions come from breaches, projected breaches and grades of 4 or 5. Rate a borrower or add it to the watchlist on the Borrowers page.</CardDescription>
+          </CardHeader>
+          {watchlist.length > 0 && (
+            <CardContent className="overflow-x-auto p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="pl-6">Borrower</TableHead>
+                    <TableHead>Risk rating</TableHead>
+                    <TableHead>Why</TableHead>
+                    <TableHead className="pr-6">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {watchlist.map((w) => (
+                    <TableRow key={w.borrowerId}>
+                      <TableCell className="pl-6 font-medium">{w.name}</TableCell>
+                      <TableCell>{ratingLabel(w.riskRating)}</TableCell>
+                      <TableCell className="whitespace-normal text-muted-foreground">
+                        {[watchReasonOf.get(w.borrowerId), ...w.reasons].filter(Boolean).join("; ") || "On the watchlist"}
+                      </TableCell>
+                      <TableCell className="pr-6">
+                        {w.onWatchlist ? <span className="text-warning">On the watchlist</span> : <Link href="/borrowers" className="underline underline-offset-2">Suggested: review</Link>}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          )}
+        </Card>
+      )}
 
       {lender && wall.total > 0 && (
         <Card>

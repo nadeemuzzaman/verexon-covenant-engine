@@ -54,6 +54,25 @@ export async function saveBorrowerAction(_prev: ActionResult | undefined, fd: Fo
   return { ok: true, message: id ? "Borrower updated." : `${name} added.` }
 }
 
+/** Lender's internal grade and watchlist flag for one borrower (I11). Owners and admins only. */
+export async function saveBorrowerRatingAction(_prev: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
+  const s = await session()
+  if (!s) return NO_SESSION
+  if (!canManage(s.ctx)) return { ok: false, message: "Only the workspace owner or an admin can rate a borrower." }
+  const id = text(fd, "id", 40)
+  if (!id) return { ok: false, message: "Pick a borrower." }
+  const raw = text(fd, "risk_rating", 2)
+  const rating = raw ? Number(raw) : null
+  if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) return { ok: false, message: "Pick a rating from 1 to 5." }
+  const onWatchlist = fd.get("on_watchlist") === "on"
+  const reason = longText(fd, "watch_reason", 500)
+  if (onWatchlist && !reason) return { ok: false, message: "Say why the borrower is on the watchlist; it is kept with the record." }
+  const { error } = await s.db.from("cov_borrowers").update({ risk_rating: rating, on_watchlist: onWatchlist, watch_reason: reason }).eq("id", id)
+  if (error) return { ok: false, message: dbMessage(error) }
+  refresh()
+  return { ok: true, message: onWatchlist ? "Rating saved; the borrower is on the watchlist." : "Rating saved." }
+}
+
 export async function deleteBorrowerAction(id: string): Promise<ActionResult> {
   const s = await session()
   if (!s) return NO_SESSION

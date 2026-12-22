@@ -15,7 +15,17 @@ type Row = Record<string, unknown>
 const n = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null)
 const s = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null)
 
-export type Borrower = { id: string; name: string; sector: string | null; isSample: boolean }
+export type Borrower = {
+  id: string
+  name: string
+  sector: string | null
+  isSample: boolean
+  /** Lender's internal grade, 1 strong to 5 doubtful (I11). */
+  riskRating: number | null
+  onWatchlist: boolean
+  watchReason: string | null
+  ratedAt: string | null
+}
 import type { FacilityType } from "@/lib/facility-labels"
 export { FACILITY_TYPE_LABEL } from "@/lib/facility-labels"
 export type Facility = {
@@ -67,7 +77,17 @@ export type CertificateSnapshot = {
 
 
 export function toBorrower(r: Row): Borrower {
-  return { id: String(r.id), name: String(r.name), sector: s(r.sector), isSample: Boolean(r.is_sample) }
+  const rating = r.risk_rating === null || r.risk_rating === undefined ? null : Number(r.risk_rating)
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    sector: s(r.sector),
+    isSample: Boolean(r.is_sample),
+    riskRating: rating !== null && rating >= 1 && rating <= 5 ? rating : null,
+    onWatchlist: Boolean(r.on_watchlist),
+    watchReason: s(r.watch_reason),
+    ratedAt: s(r.rated_at),
+  }
 }
 export function toFacility(r: Row): Facility {
   return {
