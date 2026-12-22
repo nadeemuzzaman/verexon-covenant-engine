@@ -5,7 +5,7 @@
 
 import { cache } from "react"
 import type { User } from "@supabase/supabase-js"
-import { createSupabaseServerClient, getCurrentUser } from "@/lib/supabase/auth"
+import { createSupabaseServerClient, getCurrentUser, type CovDb } from "@/lib/supabase/auth"
 
 export type ProfileStatus = "pending" | "active" | "suspended"
 export type Perspective = "borrower" | "lender"
@@ -31,6 +31,8 @@ export type WorkspaceContext = {
   signatoryTitle: string | null
   platform: { productName: string; supportEmail: string; requireApproval: boolean }
   app: { defaultWatchBufferPct: number; requireInputReview: boolean; certificateDisclaimer: string }
+  /** False when the user's plan doesn't include Covenant Engine (shared platform entitlements). */
+  entitled: boolean
 }
 
 export const DEFAULT_PLATFORM = { productName: "Verexon", supportEmail: "nadeem@verexonconsultancy.com", requireApproval: false }
@@ -50,6 +52,7 @@ export function parseContext(user: User, raw: Raw | null): WorkspaceContext | nu
   const platform = (raw.platform ?? {}) as Raw
   const app = (raw.app ?? {}) as Raw
   return {
+    entitled: true,
     user,
     profile: {
       userId: String(raw.user_id),
@@ -91,13 +94,41 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext | nu
     console.error("[covenant-engine][workspace] context failed:", error.message)
     return null
   }
-  return parseContext(user, data as Raw | null)
+  const ctx = parseContext(user, data as Raw | null)
+  if (!ctx) return null
+  return { ...ctx, entitled: await hasCovenantEngine(supabase) }
 })
+
+/**
+ * Whether the user's plan includes Covenant Engine, from the shared platform
+ * layer (merge stage 1). Fails open on a lookup error so an outage never locks
+ * a paying client out.
+ */
+export function plansInclude(rows: unknown, app: string): boolean {
+  if (!Array.isArray(rows)) return true
+  return rows.some((r) => (r as { key?: unknown })?.key === app)
+}
+
+async function hasCovenantEngine(supabase: CovDb): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.schema("platform").rpc("my_apps")
+    if (error) {
+      console.error("[covenant-engine][workspace] plan lookup failed:", error.message)
+      return true
+    }
+    return plansInclude(data, APP_KEY)
+  } catch (e) {
+    console.error("[covenant-engine][workspace] plan lookup failed:", e instanceof Error ? e.message : e)
+    return true
+  }
+}
+
+export const APP_KEY = "covenant_engine"
 
 /** Context for an active workspace, or null (pending, paused or signed out). */
 export async function getActiveContext(): Promise<WorkspaceContext | null> {
   const ctx = await getWorkspaceContext()
-  return ctx && ctx.profile.status === "active" ? ctx : null
+  return ctx && ctx.profile.status === "active" && ctx.entitled ? ctx : null
 }
 
 export function effectiveWatchBuffer(ctx: WorkspaceContext): number {

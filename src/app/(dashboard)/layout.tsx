@@ -22,7 +22,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const ctx = await getWorkspaceContext()
   if (!ctx) redirect("/setup-needed")
   // Accounts awaiting approval or paused by an admin see a status page only.
-  if (ctx.profile.status !== "active") redirect("/pending")
+  // So do companies whose plan doesn't include Covenant Engine (each product is sold on its own).
+  if (ctx.profile.status !== "active" || !ctx.entitled) redirect("/pending")
 
   const displayName = ctx.profile.fullName || user.email?.split("@")[0] || "You"
   const title = productTitle(ctx)
