@@ -12,19 +12,22 @@ export const metadata: Metadata = { title: "Account status" }
 export default async function PendingPage() {
   await requireUser()
   const ctx = await getWorkspaceContext()
-  if (!ctx || ctx.profile.status === "active") redirect("/dashboard")
+  if (!ctx || (ctx.profile.status === "active" && ctx.entitled)) redirect("/dashboard")
   const platform = ctx.platform
 
   const suspended = ctx.profile.status === "suspended"
-  const Icon = suspended ? ShieldAlertIcon : ClockIcon
+  const notInPlan = !suspended && ctx.profile.status === "active" && !ctx.entitled
+  const Icon = suspended || notInPlan ? ShieldAlertIcon : ClockIcon
 
   return (
     <AuthShell
-      title={suspended ? "Access paused" : "Your workspace is almost ready"}
+      title={suspended ? "Access paused" : notInPlan ? "Covenant Engine isn't part of your plan" : "Your workspace is almost ready"}
       subtitle={
         suspended
           ? "Access to this account has been paused by Verexon. Your data is kept safe and nothing has been deleted."
-          : "Your email is confirmed. Verexon reviews each new workspace before it opens; you'll be able to sign in as soon as it's approved."
+          : notInPlan
+            ? "Your account is active, but your plan doesn't include Covenant Engine yet. Write to us and we'll add it."
+            : "Your email is confirmed. Verexon reviews each new workspace before it opens; you'll be able to sign in as soon as it's approved."
       }
     >
       <div className="space-y-5">
