@@ -80,7 +80,7 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
     email,
     password,
     options: {
-      data: { full_name: fullName, company },
+      data: { full_name: fullName, company, app: "covenant_engine" },
       emailRedirectTo: `${origin}/auth/callback?next=/dashboard`,
     },
   })
