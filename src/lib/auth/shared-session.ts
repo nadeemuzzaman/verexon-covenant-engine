@@ -1,0 +1,53 @@
+// One sign-in across the Verexon products (platform merge stage 1, design D1 in
+// /mnt/project-files/verexon-platform/platform-merge-stage1.md).
+//
+// All products use the same Supabase project, so their session cookie has the
+// same name. Setting that cookie on the parent domain (for example
+// ".verexonconsultancy.com") makes a sign-in on one product a sign-in on all,
+// and a sign-out on one a sign-out on all. Each product keeps its own address,
+// name and sign-up page.
+//
+// Switched by environment, so it can be turned off without a code change:
+//   NEXT_PUBLIC_SHARED_SESSION=on                         turn it on
+//   NEXT_PUBLIC_AUTH_COOKIE_DOMAIN=.verexonconsultancy.com the parent domain
+// (Public names because browser clients in other products need them; neither is a
+// secret. They are read at build time, so a change needs a redeploy.)
+// On any other host (*.vercel.app, localhost) cookies stay host-only, so the
+// old addresses keep working on their own. Edge-safe: no Node APIs.
+
+export const SESSION_MARKER = "vx_shared_session"
+
+function normalisedDomain(): string | null {
+  if (process.env.NEXT_PUBLIC_SHARED_SESSION?.trim().toLowerCase() !== "on") return null
+  const raw = process.env.NEXT_PUBLIC_AUTH_COOKIE_DOMAIN?.trim().toLowerCase()
+  if (!raw) return null
+  const bare = raw.replace(/^\./, "")
+  // A registrable-looking domain only: letters, digits, hyphens and at least one dot.
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(bare)) return null
+  return bare
+}
+
+/** The cookie domain to use for this request's host, or undefined for host-only cookies. */
+export function sharedCookieDomain(host: string | null | undefined): string | undefined {
+  const bare = normalisedDomain()
+  if (!bare || !host) return undefined
+  const h = host.trim().toLowerCase().replace(/:\d+$/, "")
+  if (h === bare || h.endsWith(`.${bare}`)) return `.${bare}`
+  return undefined
+}
+
+/** Cookie options for the Supabase client on this host. */
+export function sessionCookieOptions(host: string | null | undefined) {
+  const domain = sharedCookieDomain(host)
+  return domain ? { domain, path: "/", sameSite: "lax" as const, secure: true } : undefined
+}
+
+/** Supabase auth cookie names (the session and its chunks, and the PKCE verifier). */
+export function isAuthCookie(name: string): boolean {
+  return /^sb-[a-z0-9]+-auth-token(-code-verifier)?(\.\d+)?$/.test(name)
+}
+
+/** Set-Cookie header value that removes a host-only cookie of this name. */
+export function expireHostOnly(name: string): string {
+  return `${name}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax`
+}
