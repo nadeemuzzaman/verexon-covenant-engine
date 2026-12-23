@@ -23,7 +23,7 @@ export function SuiteSwitcher({ suite }: { suite: SuiteNav }) {
   const { isMobile } = useSidebar()
   const [pending, startTransition] = React.useTransition()
   const [error, setError] = React.useState<string | null>(null)
-  const { products, companies } = suite
+  const { products, groups, companies } = suite
   if (products.length === 0 && companies.length === 0) return null
   const label = companies.length > 0 ? "Switch company or product" : "Switch product"
   return (
@@ -57,24 +57,27 @@ export function SuiteSwitcher({ suite }: { suite: SuiteNav }) {
               </DropdownMenuGroup>
             )}
             {companies.length > 0 && products.length > 0 && <DropdownMenuSeparator />}
-            {products.length > 0 && (
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="text-xs text-muted-foreground">Verexon products</DropdownMenuLabel>
-                {products.map((p) =>
-                  p.current ? (
-                    <DropdownMenuItem key={p.key} disabled>
-                      <span className="truncate">{p.name}</span>
-                      <CheckIcon className="ml-auto" />
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem key={p.key} render={<a href={p.url} />}>
-                      <span className="truncate">{p.name}</span>
-                      <ArrowUpRightIcon className="ml-auto" />
-                    </DropdownMenuItem>
-                  ),
-                )}
-              </DropdownMenuGroup>
-            )}
+            {groups.map((g, i) => (
+              <React.Fragment key={g.key}>
+                {i > 0 && <DropdownMenuSeparator />}
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">{g.label}</DropdownMenuLabel>
+                  {g.products.map((p) =>
+                    p.current ? (
+                      <DropdownMenuItem key={p.key} disabled>
+                        <span className="truncate">{p.name}</span>
+                        <CheckIcon className="ml-auto" />
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem key={p.key} render={<a href={p.url} />}>
+                        <span className="truncate">{p.name}</span>
+                        <ArrowUpRightIcon className="ml-auto" />
+                      </DropdownMenuItem>
+                    ),
+                  )}
+                </DropdownMenuGroup>
+              </React.Fragment>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
         {error && <p className="px-2 pt-1 text-xs text-destructive" role="alert">{error}</p>}
