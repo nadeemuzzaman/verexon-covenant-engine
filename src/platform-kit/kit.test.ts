@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest"
+import { buildSuiteHome, safePath, safeOrigin, updatedLabel } from "./suite-home"
+import { buildStatus, publishStatus, shortUsd } from "./status"
+
+const row = (o: Record<string, unknown>) => ({
+  workspace_id: "w1", workspace_name: "Alpha Co", workspace_kind: "company", app_key: "cfo_suite", app_name: "CFO Suite",
+  base_url: "https://cfo.verexonconsultancy.com", fallback_url: "https://verexon-cfo-suite.vercel.app",
+  headline: "Runway 14 months", figures: [{ label: "Cash", value: "$1.2m", tone: "ok" }], tone: "ok",
+  attention: [], computed_at: "2026-12-23T10:00:00Z", ...o,
+})
+
+describe("suite home", () => {
+  it("needs two products including the current one", () => {
+    expect(buildSuiteHome([row({})], "founder", "cfo_suite", "cfo.verexonconsultancy.com")).toBeNull()
+    expect(buildSuiteHome([row({}), row({ app_key: "covenant_engine", app_name: "Covenant Engine", base_url: "https://covenant.verexonconsultancy.com" })], "founder", "war_room", "x")).toBeNull()
+    const h = buildSuiteHome([row({}), row({ app_key: "covenant_engine", app_name: "Covenant Engine", base_url: "https://covenant.verexonconsultancy.com", headline: null })], "founder", "cfo_suite", "cfo.verexonconsultancy.com")
+    expect(h?.cards).toHaveLength(2)
+    expect(h?.cards[1]).toMatchObject({ headline: null, figures: [], tone: null, href: "https://covenant.verexonconsultancy.com/" })
+  })
+  it("uses the Vercel address on a Vercel host and drops foreign hosts", () => {
+    const h = buildSuiteHome([row({}), row({ app_key: "covenant_engine", base_url: "https://covenant.verexonconsultancy.com", fallback_url: null }), row({ app_key: "evil", base_url: "https://evil.example" })], "founder", "cfo_suite", "verexon-cfo-suite.vercel.app")
+    expect(h?.cards.map((c) => c.href)).toEqual(["https://verexon-cfo-suite.vercel.app/", "https://covenant.verexonconsultancy.com/"])
+  })
+  it("orders attention act first and refuses unsafe paths", () => {
+    const h = buildSuiteHome([
+      row({ attention: [{ label: "Watch this", tone: "watch", path: "/a" }, { label: "Bad", tone: "act", path: "//evil.example" }] }),
+      row({ app_key: "covenant_engine", base_url: "https://covenant.verexonconsultancy.com", attention: [{ label: "Breach", tone: "act", path: "/f/1" }, { label: "Fine", tone: "ok", path: "/" }] }),
+    ], "founder", "cfo_suite", "cfo.verexonconsultancy.com")
+    expect(h?.attention.map((a) => a.label)).toEqual(["Breach", "Watch this"])
+    expect(h?.attention[0].href).toBe("https://covenant.verexonconsultancy.com/f/1")
+  })
+  it("path and origin rules match the database", () => {
+    expect(safePath("/x?y=1")).toBe("/x?y=1")
+    for (const bad of ["https://a", "//a", "/a/../b", "a", "/a\\b", "/a b"]) expect(safePath(bad)).toBeNull()
+    expect(safeOrigin("http://cfo.verexonconsultancy.com")).toBeNull()
+    expect(safeOrigin("https://verexonconsultancy.com.evil.io")).toBeNull()
+  })
+  it("words the age of a summary", () => {
+    const now = new Date("2026-12-23T12:00:00Z")
+    expect(updatedLabel("2026-12-23T11:59:40Z", now)).toBe("Updated just now")
+    expect(updatedLabel("2026-12-23T11:15:00Z", now)).toBe("Updated 45 min ago")
+    expect(updatedLabel("2026-12-21T12:00:00Z", now)).toBe("Updated 2 days ago")
+    expect(updatedLabel(null, now)).toBe("")
+  })
+})
+
+describe("status", () => {
+  it("clips, filters and lifts the tone to the worst attention item", () => {
+    const p = buildStatus({
+      headline: "  Runway   14 months ",
+      figures: [{ label: "Cash", value: "$1.2m" }, { label: "", value: "x" }, { label: "a", value: "1" }, { label: "b", value: "1" }, { label: "c", value: "1" }],
+      attention: [{ label: "Leverage headroom 6%", tone: "watch", path: "/f" }, { label: "Bad link", tone: "act", path: "https://x" }],
+    })
+    expect(p).toMatchObject({ p_headline: "Runway 14 months", p_tone: "watch" })
+    expect(p?.p_figures).toHaveLength(4)
+    expect(p?.p_attention).toEqual([{ label: "Leverage headroom 6%", tone: "watch", path: "/f" }])
+    expect(buildStatus({ headline: "  " })).toBeNull()
+    expect(buildStatus({ headline: "x".repeat(200) })?.p_headline).toHaveLength(120)
+  })
+  it("never throws when publishing fails", async () => {
+    const err = console.error
+    console.error = () => {}
+    expect(await publishStatus(async () => ({ error: { message: "missing function" } }), { headline: "x" }, "t")).toBe(false)
+    expect(await publishStatus(async () => { throw new Error("down") }, { headline: "x" }, "t")).toBe(false)
+    expect(await publishStatus(async () => ({ error: null }), { headline: "x" }, "t")).toBe(true)
+    console.error = err
+  })
+  it("short money", () => {
+    expect(shortUsd(1234567)).toBe("$1.2m")
+    expect(shortUsd(950000)).toBe("$950k")
+    expect(shortUsd(-48200000)).toBe("-$48.2m")
+  })
+})
