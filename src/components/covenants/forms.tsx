@@ -1,6 +1,6 @@
 "use client"
 
-import { PIK_COMPOUNDING_LABEL } from "@/lib/covenants/pik"
+import { PIK_COMPOUNDING_LABEL } from "@/lib/covenants/pik-labels"
 
 import { useFormSubmit } from "@/hooks/use-form-submit"
 import { fmtDate } from "@/lib/covenants/format"
@@ -9,7 +9,7 @@ import { Loader2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { saveBorrowerAction, saveBorrowerRatingAction, saveCovenantAction, saveCureAction, saveFacilityAction } from "@/app/(dashboard)/actions"
-import { RISK_RATINGS } from "@/lib/covenants/watchlist"
+import { RISK_RATINGS } from "@/lib/covenants/watchlist-labels"
 import { METRIC_LABEL_LIST, METRIC_LABELS, type MetricFormHint } from "@/lib/covenants/metrics-labels"
 import type { Covenant, EbitdaDefinition, MetricKey } from "@/lib/covenants/types"
 import type { Borrower, Facility } from "@/lib/data"

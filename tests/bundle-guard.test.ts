@@ -19,6 +19,8 @@ const SERVER_ONLY_ENGINES: string[] = [
   "src/lib/covenants/obligations.ts",
   "src/lib/covenants/ebitda.ts",
   "src/lib/covenants/periods.ts",
+  "src/lib/covenants/watchlist.ts",
+  "src/lib/covenants/pik.ts",
 ]
 
 const SERVER_ONLY_RE = /^\s*import\s+["']server-only["']/m
@@ -41,13 +43,23 @@ function serverOnlyModules(): string[] {
     .sort()
 }
 
-/** Long string literals of `source` (same rule as the platform kit's leakedStrings). */
+/**
+ * Long string literals of `source`: the platform kit's leakedStrings rule, plus
+ * the fixed text between the ${...} parts of template literals (messages that
+ * build a sentence around a figure), which a minifier keeps verbatim.
+ */
 function longLiterals(source: string, minLength = 24): string[] {
   const found = new Set<string>()
   const re = /"([^"\\\n]+)"|'([^'\\\n]+)'|`([^`\\$\n]+)`/g
   for (const m of source.matchAll(re)) {
     const s = m[1] ?? m[2] ?? m[3] ?? ""
     if (s.length >= minLength) found.add(s)
+  }
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")
+  for (const m of code.matchAll(/`([^`]*\$\{[^`]*)`/g)) {
+    for (const part of m[1].split(/\$\{[^{}]*\}/)) {
+      if (part.length >= minLength && !/[\\{}`]/.test(part)) found.add(part)
+    }
   }
   return [...found]
 }

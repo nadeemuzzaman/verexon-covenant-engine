@@ -3,20 +3,14 @@
  * lender's own grade; the engine never sets it. What the engine does is
  * suggest a borrower for the watchlist when its covenants show stress, so a
  * credit officer decides with the evidence in front of them.
+ * Server only (anti-cloning, audit CFO-06): rating labels live in
+ * watchlist-labels.ts.
  */
+import "server-only"
+import { ratingLabel } from "./watchlist-labels"
 import type { TestStatus } from "./types"
 
-export const RISK_RATINGS = [
-  { value: 1, label: "1 · Strong" },
-  { value: 2, label: "2 · Satisfactory" },
-  { value: 3, label: "3 · Watch" },
-  { value: 4, label: "4 · Substandard" },
-  { value: 5, label: "5 · Doubtful" },
-] as const
-
-export function ratingLabel(r: number | null | undefined): string {
-  return RISK_RATINGS.find((x) => x.value === r)?.label ?? "Not rated"
-}
+export { RISK_RATINGS, ratingLabel } from "./watchlist-labels"
 
 export type WatchInput = {
   borrowerId: string

@@ -2,16 +2,13 @@
  * Payment-in-kind (PIK) interest (feature I11): interest added to the amount
  * owed instead of paid in cash, compounding at the facility's frequency.
  * Pure functions: tested in pik.test.ts.
+ * Server only (anti-cloning, audit CFO-06): labels live in pik-labels.ts.
  */
 
-export type PikCompounding = "monthly" | "quarterly" | "semi_annual" | "annual"
+import "server-only"
+import type { PikCompounding } from "./pik-labels"
 
-export const PIK_COMPOUNDING_LABEL: Record<PikCompounding, string> = {
-  monthly: "monthly",
-  quarterly: "quarterly",
-  semi_annual: "every six months",
-  annual: "yearly",
-}
+export { PIK_COMPOUNDING_LABEL, type PikCompounding } from "./pik-labels"
 
 const PER_YEAR: Record<PikCompounding, number> = { monthly: 12, quarterly: 4, semi_annual: 2, annual: 1 }
 
