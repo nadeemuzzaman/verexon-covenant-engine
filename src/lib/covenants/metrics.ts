@@ -349,7 +349,12 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
       // A sign flip must never read as "no debt" and pass the test.
       if (debt < 0) return finish({ missing: "Total debt is negative. Check the sign: debt is a balance owed and is entered as a positive number.", notes, periodIds, projected })
       const heldCash = def.key === "net_leverage" ? (balances.cash ?? 0) : 0
-      const netting = nettableCash(heldCash, ctx.definition)
+      // COV-R3-03: an equity cure counted as deemed EBITDA at a later test is
+      // disregarded in cash for that test (the usual no-double-counting wording),
+      // so the same money doesn't both raise EBITDA and lower net debt.
+      const carriedCure = def.key === "net_leverage" ? (ctx.deemedEbitda ?? []).reduce((a, d) => a + (Number.isFinite(d.amount) && d.amount > 0 ? d.amount : 0), 0) : 0
+      const cureCashExcluded = Math.min(Math.max(heldCash, 0), carriedCure)
+      const netting = nettableCash(heldCash - cureCashExcluded, ctx.definition)
       const cash = netting.cash
       // A debt cure (COV-02): the cure cash is applied to reduce net debt (net
       // leverage) or to prepay debt (total leverage), for this test only.
@@ -357,11 +362,16 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
       const netDebt = debt - cash - debtCure
       components.unshift({ label: "Total debt", value: debt, field: "total_debt", basis: "point" })
       if (def.key === "net_leverage") {
-        components.splice(1, 0, { label: netting.capped ? "Cash (netting capped by the agreement)" : "Cash", value: cash, field: "cash", basis: "point" })
-        let at = 2
+        let at = 1
+        if (cureCashExcluded > 0) {
+          components.splice(at++, 0, { label: "Cash held", value: heldCash, field: "cash", basis: "point" }, { label: "Less equity cure already counted as EBITDA", value: -cureCashExcluded })
+          notes.push(`$${Math.round(cureCashExcluded).toLocaleString("en-US")} of cash is equity cure money already counted as deemed EBITDA at this test, so it isn't netted against debt as well.`)
+          at++
+        }
+        components.splice(at++, 0, { label: netting.capped ? "Cash (netting capped by the agreement)" : cureCashExcluded > 0 ? "Cash netted against debt" : "Cash", value: cash, ...(cureCashExcluded > 0 ? {} : { field: "cash" as const, basis: "point" as const }) })
         if (debtCure) components.splice(at++, 0, { label: "Equity cure applied to net debt", value: -debtCure })
         components.splice(at, 0, { label: "Net debt", value: netDebt })
-        if (netting.capped) notes.push(`Cash held is $${Math.round(heldCash).toLocaleString("en-US")}; the agreement lets only $${Math.round(cash).toLocaleString("en-US")} be netted against debt.`)
+        if (netting.capped) notes.push(`Cash held is $${Math.round(heldCash - cureCashExcluded).toLocaleString("en-US")}; the agreement lets only $${Math.round(cash).toLocaleString("en-US")} be netted against debt.`)
       } else if (debtCure) {
         components.splice(1, 0, { label: "Equity cure applied to repay debt", value: -debtCure }, { label: "Debt after the cure", value: netDebt })
       }
