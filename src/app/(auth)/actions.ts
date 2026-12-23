@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { isEmailAllowed } from "@/lib/auth/config"
 import { isPwnedPassword, PWNED_MESSAGE } from "@/lib/auth/pwned"
+import { clientIp, minutes, rateBlocked, rateHit } from "@/lib/rate-limit"
 
 export type AuthFormState =
   | { error?: string; success?: string; unconfirmedEmail?: string; values?: Record<string, string> }
@@ -33,7 +34,15 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
   const supabase = await createSupabaseServerClient()
   if (!supabase) return { error: NOT_CONFIGURED }
 
+  // Every attempt counts against the visitor's address; only failures count
+  // against the account, so a locked account also stops a slow guesser.
+  const ip = await clientIp()
+  if (!(await rateHit(supabase, "sign_in_ip", ip)) || (await rateBlocked(supabase, "sign_in_account", email))) {
+    return { error: `Too many sign-in attempts. Wait ${minutes("sign_in_account")} minutes, or use "Email me a sign-in link instead".`, values: { email } }
+  }
+
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error && error.code !== "email_not_confirmed") await rateHit(supabase, "sign_in_account", email)
   if (error?.code === "email_not_confirmed") {
     return { error: "Confirm your email first. Use the link we sent when you signed up.", unconfirmedEmail: email, values: { email } }
   }
@@ -75,6 +84,9 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
 
   const supabase = await createSupabaseServerClient()
   if (!supabase) return { error: NOT_CONFIGURED }
+  if (!(await rateHit(supabase, "sign_up_ip", await clientIp()))) {
+    return { error: "Too many sign-ups from this connection. Try again in an hour.", values }
+  }
   const origin = await siteOrigin()
   const { error } = await supabase.auth.signUp({
     email,
@@ -102,6 +114,9 @@ export async function resendConfirmationAction(_prev: AuthFormState, formData: F
   if (!EMAIL_RE.test(email)) return { error: "Enter a valid email." }
   const supabase = await createSupabaseServerClient()
   if (!supabase) return { error: NOT_CONFIGURED }
+  if (!(await rateHit(supabase, "email_ip", await clientIp())) || !(await rateHit(supabase, "email_account", email))) {
+    return { error: "Too many emails asked for. Try again in an hour." }
+  }
   const origin = await siteOrigin()
   const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${origin}/auth/callback?next=/dashboard` } })
   if (error && (error.code === "over_email_send_rate_limit" || error.status === 429)) {
@@ -115,6 +130,9 @@ export async function forgotPasswordAction(_prev: AuthFormState, formData: FormD
   if (!email) return { error: "Enter the email address on your account." }
   const supabase = await createSupabaseServerClient()
   if (!supabase) return { error: NOT_CONFIGURED }
+  if (!(await rateHit(supabase, "email_ip", await clientIp())) || !(await rateHit(supabase, "email_account", email))) {
+    return { error: "Too many reset emails asked for. Try again in an hour." }
+  }
   const origin = await siteOrigin()
   await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/callback?next=/update-password` })
   // Same answer whether or not the account exists, so the form can't be used to probe for users.
@@ -153,6 +171,9 @@ export async function signInLinkAction(_prev: AuthFormState, formData: FormData)
   if (!isEmailAllowed(email)) return { error: "This account doesn't have access to this workspace.", values: { email } }
   const supabase = await createSupabaseServerClient()
   if (!supabase) return { error: NOT_CONFIGURED }
+  if (!(await rateHit(supabase, "email_ip", await clientIp())) || !(await rateHit(supabase, "email_account", email))) {
+    return { error: "Too many sign-in links asked for. Try again in an hour.", values: { email } }
+  }
   const origin = await siteOrigin()
   const next = safeNext(formData.get("next"))
   const { error } = await supabase.auth.signInWithOtp({
