@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { isEmailAllowed } from "@/lib/auth/config"
 import { isPwnedPassword, PWNED_MESSAGE } from "@/lib/auth/pwned"
 import { clientIp, minutes, rateBlocked, rateHit } from "@/lib/rate-limit"
+import { issueSignupTicket, refusedBySignupGuard, SIGNUP_GUARD_MESSAGE } from "@/lib/auth/signup-ticket"
 
 export type AuthFormState =
   | { error?: string; success?: string; unconfirmedEmail?: string; values?: Record<string, string> }
@@ -88,6 +89,7 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
     return { error: "Too many sign-ups from this connection. Try again in an hour.", values }
   }
   const origin = await siteOrigin()
+  await issueSignupTicket(email, "covenant_engine")
   const { error } = await supabase.auth.signUp({
     email,
     password,
@@ -97,6 +99,7 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
     },
   })
   if (error) {
+    if (refusedBySignupGuard(error)) return { error: SIGNUP_GUARD_MESSAGE, values }
     if (error.code === "signup_disabled") return { error: "New sign-ups are closed right now. Contact Verexon for access.", values }
     if (error.code === "weak_password") return { error: "Choose a stronger password: mix words, numbers and symbols.", values }
     if (error.code === "over_email_send_rate_limit" || error.status === 429) {
