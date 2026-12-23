@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { FALLBACK_ORIGINS, knownOriginOf, PRODUCT_ORIGINS, productOriginOf } from "./hosts"
-import { CONFIRM_PAGE_HEADERS, confirmPageHtml, readEmailLink, sameOriginPost } from "./email-link"
+import { FALLBACK_ORIGINS, knownOriginOf, ownOriginOf, PRODUCT_ADDRESSES, PRODUCT_ORIGINS, productOriginOf } from "./hosts"
+import { CONFIRM_PAGE_HEADERS, confirmPageHtml, postOrigin, readEmailLink, sameOriginPost } from "./email-link"
 import { buildSuiteHome, isSuiteKey, safePath, safeOrigin, updatedLabel } from "./suite-home"
 import { buildStatus, publishStatus, shortUsd } from "./status"
 import { FIRST_STEPS, suiteOnboarding } from "./onboarding"
@@ -267,3 +267,31 @@ describe("emailed links (kit 1.9.0, audit SEC-01)", () => {
     expect(Object.values(CONFIRM_PAGE_HEADERS)).not.toContain("no-referrer")
   })
 })
+
+describe("own product addresses (kit 1.10.0)", () => {
+  it("each product's main address is in PRODUCT_ORIGINS and its other address is a vercel.app one", () => {
+    for (const [, list] of Object.entries(PRODUCT_ADDRESSES)) {
+      expect((PRODUCT_ORIGINS as readonly string[]).includes(list[0])).toBe(true)
+      expect(list[1].endsWith(".vercel.app")).toBe(true)
+    }
+    for (const f of FALLBACK_ORIGINS) expect(Object.values(PRODUCT_ADDRESSES).some((l) => (l as readonly string[]).includes(f))).toBe(true)
+  })
+  it("ownOriginOf accepts only that product's own addresses, and local ones outside production", () => {
+    expect(ownOriginOf("https://warroom.verexonconsultancy.com/x", "war_room", { production: true })).toBe("https://warroom.verexonconsultancy.com")
+    expect(ownOriginOf("https://verexon-war-room.vercel.app", "war_room", { production: true })).toBe("https://verexon-war-room.vercel.app")
+    for (const bad of ["https://cfo.verexonconsultancy.com", "http://warroom.verexonconsultancy.com", "https://warroom.verexonconsultancy.com.evil.io",
+      "https://a:b@warroom.verexonconsultancy.com", "https://evil-war-room.vercel.app", "null", "", "http://localhost:3000"])
+      expect(ownOriginOf(bad, "war_room", { production: true })).toBeNull()
+    expect(ownOriginOf("http://localhost:3303", "war_room", { production: false })).toBe("http://localhost:3303")
+    expect(ownOriginOf("http://127.0.0.1:3304", "pe_command_center", { production: false })).toBe("http://127.0.0.1:3304")
+    expect(ownOriginOf("http://evil.test", "war_room", { production: false })).toBeNull()
+  })
+  it("postOrigin reads the Origin header and refuses null, missing and other products", () => {
+    const h = (o?: string) => new Headers(o === undefined ? {} : { origin: o })
+    expect(postOrigin(h("https://pe.verexonconsultancy.com"), "pe_command_center", true)).toBe("https://pe.verexonconsultancy.com")
+    expect(postOrigin(h("https://cfo.verexonconsultancy.com"), "pe_command_center", true)).toBeNull()
+    expect(postOrigin(h("null"), "pe_command_center", true)).toBeNull()
+    expect(postOrigin(h(), "pe_command_center", true)).toBeNull()
+  })
+})
+

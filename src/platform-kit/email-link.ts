@@ -5,6 +5,8 @@
  * and mail scanners that pre-open links would burn them. So GET shows a small page with a
  * Continue button, and only a POST from the product's own address exchanges the token.
  */
+import { ownOriginOf, type ProductKey } from "./hosts"
+
 export const EMAIL_LINK_TYPES = ["signup", "invite", "magiclink", "recovery", "email_change", "email"] as const
 export type EmailLinkType = (typeof EMAIL_LINK_TYPES)[number]
 
@@ -17,10 +19,22 @@ export function readEmailLink(params: URLSearchParams): { tokenHash: string; typ
   return { tokenHash, type: type as EmailLinkType }
 }
 
-/** True only for a request whose Origin header is exactly this product's own origin. */
+/** True only for a request whose Origin header is exactly this origin. Kept for older callers; use postOrigin. */
 export function sameOriginPost(headers: Headers, origin: string): boolean {
   const o = headers.get("origin")
   return !!o && o === origin
+}
+
+/**
+ * Kit 1.10.0: the origin a Continue-page POST came from, only when it is one of this product's own
+ * addresses (hosts.ts PRODUCT_ADDRESSES), or a local address outside production; otherwise null.
+ * Routes redirect to this origin afterwards, so neither the check nor the redirect depends on the
+ * host name the server reports for itself (War Room's finding, 24 Dec).
+ */
+export function postOrigin(headers: Headers, product: ProductKey, production: boolean = process.env.NODE_ENV === "production"): string | null {
+  const o = headers.get("origin")
+  if (!o || o === "null") return null
+  return ownOriginOf(o, product, { production })
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string)

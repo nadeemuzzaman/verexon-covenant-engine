@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
-import { CONFIRM_PAGE_HEADERS, confirmPageHtml, readEmailLink, sameOriginPost } from "@/platform-kit/email-link"
+import { CONFIRM_PAGE_HEADERS, confirmPageHtml, postOrigin, readEmailLink } from "@/platform-kit/email-link"
 
 // Landing point for Supabase email templates that use token_hash links
 // (sign-up confirmation, invite, recovery, email change). These work even when the
@@ -15,7 +15,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const url = request.nextUrl
-  if (!sameOriginPost(request.headers, url.origin)) {
+  // Kit 1.10.0: the POST must come from one of this product's own addresses; the redirect goes back there.
+  const from = postOrigin(request.headers, "covenant_engine")
+  if (!from) {
     return NextResponse.redirect(new URL("/sign-in?error=link", url.origin), 303)
   }
   const form = await request.formData().catch(() => null)
@@ -26,7 +28,7 @@ export async function POST(request: NextRequest) {
       const { error } = await supabase.auth.verifyOtp({ type: link.type, token_hash: link.tokenHash })
       if (!error) {
         const dest = link.type === "invite" || link.type === "recovery" ? "/update-password" : "/dashboard"
-        return NextResponse.redirect(new URL(dest, url.origin), 303)
+        return NextResponse.redirect(new URL(dest, from), 303)
       }
     }
   }

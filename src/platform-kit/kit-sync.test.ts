@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest"
 // takes a change to this file too, which CODEOWNERS sends to the kit's owner.
 const PINNED: Record<string, string> = {
   // sync.sh keeps this map; one line per released kit version.
+  "1.10.0": "3cd8c5f336a0fb9fd7af333ff6bb676d54ecab199e77e59b90086674c2e48c99",
   "1.9.1": "aee168c80e9fe0c0f365e664fc700c78cd6513b169b65c9fbe174e847f0d6717",
   "1.9.0": "fb800507912945a13f9975f7c6b75c128152dcaef2ad1efe7e80ce91188776b8",
   "1.8.0": "8c90c1787aa4f5684e326ad2ca2d23b31ac1dc3c9e86112c0b5d75e60995a726",
