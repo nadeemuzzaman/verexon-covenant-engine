@@ -2,21 +2,42 @@ import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { authConfig, isEmailAllowed, isPublicPath } from "@/lib/auth/config"
 import { SESSION_MARKER, expireHostOnly, isAuthCookie, sessionCookieOptions } from "@/lib/auth/shared-session"
+import { contentSecurityPolicy, makeNonce } from "@/lib/csp"
 
 // Optimistic gate: refreshes the Supabase session cookie and sends anyone
 // without a valid session to /sign-in (pages) or a 401 (API). The dashboard
 // layout and every API handler re-check the user server-side as well.
 export async function proxy(request: NextRequest) {
+  const csp = contentSecurityPolicy(makeNonce())
+  return withCsp(await gate(request, csp), csp)
+}
+
+// The nonce travels to the app on the request headers (Next.js reads the
+// policy there to tag its own scripts; the root layout reads x-nonce), and the
+// same policy goes back on every response.
+function pass(request: NextRequest, csp: string): NextResponse {
+  const headers = new Headers(request.headers)
+  headers.set("content-security-policy", csp)
+  headers.set("x-nonce", csp.match(/'nonce-([^']+)'/)?.[1] ?? "")
+  return NextResponse.next({ request: { headers } })
+}
+
+function withCsp(response: NextResponse, csp: string): NextResponse {
+  response.headers.set("Content-Security-Policy", csp)
+  return response
+}
+
+async function gate(request: NextRequest, csp: string): Promise<NextResponse> {
   const { pathname } = request.nextUrl
   const isApi = pathname.startsWith("/api/")
   const cfg = authConfig()
 
   if (!cfg.configured) {
-    if (isPublicPath(pathname)) return NextResponse.next()
+    if (isPublicPath(pathname)) return pass(request, csp)
     return deny(request, isApi)
   }
 
-  let response = NextResponse.next({ request })
+  let response = pass(request, csp)
   const cookieOptions = sessionCookieOptions(request.headers.get("host"))
   const supabase = createServerClient(cfg.url, cfg.anonKey, {
     cookieOptions,
@@ -26,7 +47,7 @@ export async function proxy(request: NextRequest) {
       },
       setAll(cookiesToSet) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value)
-        response = NextResponse.next({ request })
+        response = pass(request, csp)
         for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options)
       },
     },
