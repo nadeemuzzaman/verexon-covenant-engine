@@ -27,7 +27,7 @@ describe("suite home", () => {
       row({ app_key: "covenant_engine", base_url: "https://covenant.verexonconsultancy.com", attention: [{ label: "Breach", tone: "act", path: "/f/1" }, { label: "Fine", tone: "ok", path: "/" }] }),
     ], "founder", "cfo_suite", "cfo.verexonconsultancy.com")
     expect(h?.attention.map((a) => a.label)).toEqual(["Breach", "Watch this"])
-    expect(h?.attention[0].href).toBe("https://covenant.verexonconsultancy.com/f/1")
+    expect(h?.attention[0]?.href).toBe("https://covenant.verexonconsultancy.com/f/1")
   })
   it("path and origin rules match the database", () => {
     expect(safePath("/x?y=1")).toBe("/x?y=1")
