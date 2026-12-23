@@ -30,7 +30,9 @@ export function isEmailAllowed(email: string | null | undefined): boolean {
 }
 
 /** Routes reachable without a session. Everything else requires sign-in. */
-export const PUBLIC_PATHS = ["/sign-in", "/sign-up", "/forgot-password", "/auth/callback", "/auth/confirm", "/api/health"]
+// "/share" serves read-only certificate links (P25). The page checks the token
+// itself through cov_shared_certificate(); no other data is reachable there.
+export const PUBLIC_PATHS = ["/sign-in", "/sign-up", "/forgot-password", "/auth/callback", "/auth/confirm", "/api/health", "/share"]
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))

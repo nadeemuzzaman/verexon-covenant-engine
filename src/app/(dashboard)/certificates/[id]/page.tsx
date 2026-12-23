@@ -11,6 +11,7 @@ import { buildCertificate } from "@/lib/certificates"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { fmtDate } from "@/lib/covenants/format"
 import { canManage, productTitle } from "@/lib/workspace"
+import { RevokeShareButton, ShareLinkForm } from "@/components/covenants/share-forms"
 
 export const metadata: Metadata = { title: "Compliance certificate" }
 
@@ -31,6 +32,12 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
   const forecast = cert.kind === "forecast"
   const { data: lenders } = await db.from("cov_lender_access").select("lender_email, status").eq("facility_id", cert.facilityId).eq("status", "active")
   const activeLenders = (lenders ?? []).map((l) => String(l.lender_email))
+  const shareable = !forecast && cert.status === "approved"
+  const { data: shareRows } = shareable
+    ? await db.from("cov_certificate_shares").select("id, label, expires_at, revoked_at, view_count, last_viewed_at, created_at").eq("certificate_id", id).order("created_at", { ascending: false })
+    : { data: [] }
+  const nowIso = new Date().toISOString()
+  const shares = (shareRows ?? []).filter((r) => !r.revoked_at && String(r.expires_at) > nowIso)
   const nameOf = (uid: string | null) => {
     if (!uid) return null
     const p = ((people ?? []) as { user_id: string; full_name: string | null; email: string }[]).find((x) => x.user_id === uid)
@@ -110,6 +117,36 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
                 <CertificateMessageForm certificateId={cert.id} />
               </div>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {shareable && (
+        <Card data-print-hide data-share-card>
+          <CardHeader>
+            <CardTitle className="text-sm">Share a read-only link</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <p className="text-muted-foreground">
+              For someone outside this workspace, such as a lender&apos;s credit team or an auditor. The link shows this approved certificate and nothing else, expires on its own and can be revoked at any time. Anyone who has the link can open it, so send it only to the person it is for.
+            </p>
+            {shares.length > 0 && (
+              <ul className="divide-y rounded-md border" data-share-list>
+                {shares.map((r) => (
+                  <li key={String(r.id)} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                    <span>
+                      <span className="font-medium">{r.label ? String(r.label) : "Link"}</span>
+                      <span className="text-muted-foreground">
+                        {` · expires ${fmtDate(String(r.expires_at).slice(0, 10))} · opened ${Number(r.view_count)} time${Number(r.view_count) === 1 ? "" : "s"}`}
+                        {r.last_viewed_at ? `, last ${fmtDate(String(r.last_viewed_at).slice(0, 10))}` : ""}
+                      </span>
+                    </span>
+                    {canManage(data.ctx) && <RevokeShareButton id={String(r.id)} />}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {canManage(data.ctx) ? <ShareLinkForm certificateId={cert.id} /> : <p className="text-xs text-muted-foreground">Only the workspace owner or an admin can create a link.</p>}
           </CardContent>
         </Card>
       )}
