@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { AlertTriangleIcon } from "lucide-react"
 import { redirect } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -10,6 +11,11 @@ import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { fmtDate } from "@/lib/covenants/format"
 import { DEADLINE_LABEL, DUE_SOON_DAYS, certificateDeadlines, type DeadlineStatus } from "@/lib/covenants/deadlines"
 import { cn } from "@/lib/utils"
+import { staleCertificates } from "@/lib/stale-certificates"
+import { reissueNote } from "@/lib/stale-compare"
+import { STATUS_LABEL } from "@/lib/covenants/engine-labels"
+import { fmtMetric } from "@/lib/covenants/format"
+import { makeMoneyFormatters } from "@/lib/format-prefs"
 
 export const metadata: Metadata = { title: "Compliance certificates" }
 
@@ -41,6 +47,11 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
     data.today,
   ).filter((d) => !pre || d.facilityId === pre)
   const facilityName = new Map(data.facilities.map((f) => [f.id, f.name]))
+  // Approved certificates whose results a fresh calculation no longer gives (COV-R3-04).
+  const stale = staleCertificates(data, certs).filter((c) => !pre || c.facilityId === pre)
+  const money = makeMoneyFormatters({ units: "full" })
+  const resultText = (metric: Parameters<typeof fmtMetric>[0], status: keyof typeof STATUS_LABEL | null, value: number | null) =>
+    status === null ? "Covenant no longer exists" : `${STATUS_LABEL[status]}${value === null ? "" : `, ${fmtMetric(metric, value, money.fmtCurrency)}`}`
 
   const options = data.facilities
     .filter((f) => f.status !== "repaid")
@@ -73,6 +84,38 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
           </CardHeader>
           <CardContent>
             <PrepareCertificateForm facilities={options} preselect={pre} />
+          </CardContent>
+        </Card>
+      )}
+      {stale.length > 0 && (
+        <Card className="border-warning/40 py-0" data-stale-certificates>
+          <CardHeader className="pt-6">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <AlertTriangleIcon className="size-4 text-warning" />
+              {stale.length} approved certificate{stale.length === 1 ? " no longer matches" : "s no longer match"} a fresh calculation of the same figures
+            </CardTitle>
+            <CardDescription>
+              The stored results differ from what the engine gives now, for example after a correction to how cures or definitions are applied. For each one: the owner withdraws it, a new certificate is prepared for the same date and approved, and the lender is told why it was reissued.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 pb-6">
+            {stale.map((c) => (
+              <div key={c.id} className="space-y-2 rounded-md border px-4 py-3" data-stale-certificate={c.id}>
+                <p className="text-sm font-medium">
+                  <Link href={`/certificates/${c.id}`} className="hover:underline">{c.facilityName}, test date {fmtDate(c.testDate)}</Link>
+                  {c.sent && <span className="ml-2 text-xs font-normal text-muted-foreground">sent to the lender</span>}
+                </p>
+                <ul className="space-y-1 text-sm">
+                  {c.lines.map((l, i) => (
+                    <li key={i}>
+                      {l.label}: certificate says <span className="font-medium">{resultText(l.metric, l.storedStatus, l.storedValue)}</span>; fresh calculation gives{" "}
+                      <span className="font-medium">{resultText(l.metric, l.freshStatus, l.freshValue)}</span>
+                    </li>
+                  ))}
+                </ul>
+                {c.sent && <p className="text-xs text-muted-foreground">Note for the lender when you send the new one: &ldquo;{reissueNote(fmtDate(c.testDate))}&rdquo;</p>}
+              </div>
+            ))}
           </CardContent>
         </Card>
       )}

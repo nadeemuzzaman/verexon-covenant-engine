@@ -13,6 +13,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { fmtDate } from "@/lib/covenants/format"
 import { canManage, productTitle } from "@/lib/workspace"
 import { RevokeShareButton, ShareLinkForm } from "@/components/covenants/share-forms"
+import { staleCertificates } from "@/lib/stale-certificates"
+import { reissueNote } from "@/lib/stale-compare"
 
 export const metadata: Metadata = { title: "Compliance certificate" }
 
@@ -52,6 +54,9 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
     changed = !now || now.fingerprint !== cert.inputsHash || !sameCertifiedContent(snap, now.snapshot)
   }
 
+  // An approved certificate whose results a fresh calculation no longer gives (COV-R3-04).
+  const stale = !forecast && cert.status === "approved" ? staleCertificates(data, [cert])[0] : undefined
+
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 pt-0 md:p-6 md:pt-0">
       <Card data-print-hide>
@@ -66,6 +71,18 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
               <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" />
               The figures, covenants or cures behind this certificate have changed since it was prepared. Delete or withdraw it and prepare a new one.
             </p>
+          )}
+          {stale && (
+            <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm" data-stale-banner>
+              <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" />
+              <div className="space-y-1">
+                <p>
+                  A fresh calculation of the same figures no longer gives the results on this certificate ({stale.lines.map((l) => l.label).join(", ")}). Withdraw it, prepare and approve a new one for {fmtDate(stale.testDate)}
+                  {stale.sent ? ", and tell the lender why it was reissued." : "."}
+                </p>
+                {stale.sent && <p className="text-xs text-muted-foreground">Suggested note: &ldquo;{reissueNote(fmtDate(stale.testDate))}&rdquo;</p>}
+              </div>
+            </div>
           )}
           {snap.openIssues > 0 && cert.status !== "approved" && (
             <p className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
