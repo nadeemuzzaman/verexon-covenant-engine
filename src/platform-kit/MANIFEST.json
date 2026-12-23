@@ -1,8 +1,8 @@
 {
-  "version": "1.0.1",
+  "version": "1.1.0",
   "files": {
-    "suite-home.ts": "6f2885b1a9a35516f9beef7b1f55057a498d51bd2664d031a7707ee8f15ab4ae",
+    "suite-home.ts": "8b1ea6376b4b37954308f2e28bef89b105556cdfba06760e455d12002481b4a7",
     "status.ts": "c6a7b932ba37f6435d4a69eef90b19c754bddad412e9415c4a68b6cfd7e989a6",
-    "kit.test.ts": "ec825a6b92781318326d3599aba807c93d2cfe1c3368c070af0e425b35ce852f"
+    "kit.test.ts": "c32c8c67dbb27418e013e71d3847b06ef953f3e1efe87925a1dc0ebcf0109faf"
   }
 }

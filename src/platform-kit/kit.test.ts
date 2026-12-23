@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildSuiteHome, safePath, safeOrigin, updatedLabel } from "./suite-home"
+import { buildSuiteHome, isSuiteKey, safePath, safeOrigin, updatedLabel } from "./suite-home"
 import { buildStatus, publishStatus, shortUsd } from "./status"
 
 const row = (o: Record<string, unknown>) => ({
@@ -34,6 +34,16 @@ describe("suite home", () => {
     for (const bad of ["https://a", "//a", "/a/../b", "a", "/a\\b", "/a b"]) expect(safePath(bad)).toBeNull()
     expect(safeOrigin("http://cfo.verexonconsultancy.com")).toBeNull()
     expect(safeOrigin("https://verexonconsultancy.com.evil.io")).toBeNull()
+  })
+  it("marks only the active workspace of this product as current", () => {
+    const h = buildSuiteHome([row({}), row({ workspace_id: "w2", workspace_name: "Beta Co" }), row({ app_key: "covenant_engine", base_url: "https://covenant.verexonconsultancy.com" })], "founder", "cfo_suite", "cfo.verexonconsultancy.com", ["w2"])
+    expect(h?.cards.map((c) => c.current)).toEqual([false, true, false])
+    const all = buildSuiteHome([row({}), row({ workspace_id: "w2" }), row({ app_key: "covenant_engine", base_url: "https://covenant.verexonconsultancy.com" })], "founder", "cfo_suite", "x")
+    expect(all?.cards.map((c) => c.current)).toEqual([true, true, false])
+  })
+  it("knows the Assurance suite", () => {
+    expect(isSuiteKey("assurance")).toBe(true)
+    expect(isSuiteKey("other")).toBe(false)
   })
   it("words the age of a summary", () => {
     const now = new Date("2026-12-23T12:00:00Z")

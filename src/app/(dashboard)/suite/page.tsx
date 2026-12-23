@@ -32,7 +32,7 @@ function ToneBadge({ tone }: { tone: Tone }) {
 }
 
 /** The user's products in one suite, read for the signed-in user only; null on any error. */
-async function loadSuiteHome(suite: SuiteKey): Promise<SuiteHome | null> {
+async function loadSuiteHome(suite: SuiteKey, activeClientId: string): Promise<SuiteHome | null> {
   try {
     const supabase = await createSupabaseServerClient()
     if (!supabase) return null
@@ -42,7 +42,7 @@ async function loadSuiteHome(suite: SuiteKey): Promise<SuiteHome | null> {
       return null
     }
     const host = (await headers()).get("host") ?? ""
-    return buildSuiteHome(data, suite, APP_KEY, host)
+    return buildSuiteHome(data, suite, APP_KEY, host, [activeClientId])
   } catch (e) {
     console.error("[covenant-engine][suite] suite_status failed:", e instanceof Error ? e.message : e)
     return null
@@ -54,7 +54,7 @@ export default async function SuitePage({ searchParams }: { searchParams: Search
   if (!ctx) redirect("/pending")
   // A user with only this product never sees a suite home.
   if (ctx.suite.products.length === 0) redirect(HOME)
-  const home = await loadSuiteHome(pickSuite(s, ctx.suite.groups))
+  const home = await loadSuiteHome(pickSuite(s, ctx.suite.groups), ctx.clientId)
   if (!home) redirect(HOME)
   const now = new Date()
 

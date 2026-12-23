@@ -9,7 +9,7 @@
  */
 
 export type Tone = "ok" | "watch" | "act"
-export type SuiteKey = "founder" | "investor"
+export type SuiteKey = "founder" | "investor" | "assurance"
 
 export interface SuiteFigure {
   label: string
@@ -51,6 +51,7 @@ export interface SuiteHome {
 export const SUITE_LABELS: Record<SuiteKey, string> = {
   founder: "Founder suite",
   investor: "Investor suite",
+  assurance: "Assurance suite",
 }
 
 type Row = Record<string, unknown>
@@ -59,7 +60,7 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "")
 const tone = (v: unknown): Tone | null => (v === "ok" || v === "watch" || v === "act" ? v : null)
 
 export function isSuiteKey(v: unknown): v is SuiteKey {
-  return v === "founder" || v === "investor"
+  return v === "founder" || v === "investor" || v === "assurance"
 }
 
 /** Only https origins on a Verexon or Vercel host, so a bad row can't send a user elsewhere. */
@@ -97,7 +98,14 @@ const TONE_RANK: Record<Tone, number> = { act: 0, watch: 1, ok: 2 }
  * Build the suite home for one suite. Returns null when the user holds fewer than
  * two products in it (a single-product user never sees a suite home).
  */
-export function buildSuiteHome(statusRows: unknown, suite: SuiteKey, appKey: string, host: string): SuiteHome | null {
+export function buildSuiteHome(
+  statusRows: unknown,
+  suite: SuiteKey,
+  appKey: string,
+  host: string,
+  /** The workspaces the user is working in now. When given, only that workspace's card of this product is "current". */
+  activeWorkspaceIds?: string[],
+): SuiteHome | null {
   const cards: SuiteCard[] = []
   const attention: SuiteAttention[] = []
   for (const r of rows(statusRows)) {
@@ -119,7 +127,7 @@ export function buildSuiteHome(statusRows: unknown, suite: SuiteKey, appKey: str
       workspaceId,
       workspaceName,
       href: origin + "/",
-      current: key === appKey,
+      current: key === appKey && (!activeWorkspaceIds || activeWorkspaceIds.includes(workspaceId)),
       headline,
       figures: headline ? figures : [],
       tone: headline ? tone(r.tone) : null,
