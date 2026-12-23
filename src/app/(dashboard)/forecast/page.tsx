@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -34,7 +35,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams
   const data = await getWorkspaceData()
   if (!data) redirect("/pending")
-  const money = makeMoneyFormatters({ units: data.ctx.displayUnits })
+  const money = makeMoneyFormatters({ units: data.ctx.displayUnits, ...(await getDisplayCurrency()) })
   const borrowersWithFacilities = data.borrowers.filter((b) => data.facilities.some((f) => f.borrowerId === b.id && f.status !== "repaid"))
   const borrower = borrowersWithFacilities.find((b) => b.id === sp.borrower) ?? borrowersWithFacilities[0]
 

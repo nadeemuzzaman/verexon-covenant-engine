@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { FileCheck2Icon } from "lucide-react"
@@ -33,7 +34,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
   const borrower = data.borrowers.find((b) => b.id === facility.borrowerId)
   const views = data.views.filter((v) => v.facility.id === id)
   const borrowerPeriods = data.periods.filter((p) => p.borrowerId === facility.borrowerId)
-  const money = makeMoneyFormatters({ units: data.ctx.displayUnits })
+  const money = makeMoneyFormatters({ units: data.ctx.displayUnits, ...(await getDisplayCurrency()) })
   const buffer = effectiveWatchBuffer(data.ctx)
   const manage = canManage(data.ctx)
   const definitions = data.definitions.filter((d) => d.facilityId === id)

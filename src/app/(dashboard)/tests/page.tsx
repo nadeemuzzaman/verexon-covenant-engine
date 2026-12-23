@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -26,7 +27,7 @@ const FILTERS: { id: string; label: string; match: (s: TestStatus, projected: bo
 export default async function TestsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const [{ status }, data] = await Promise.all([searchParams, getWorkspaceData()])
   if (!data) redirect("/pending")
-  const money = makeMoneyFormatters({ units: data.ctx.displayUnits })
+  const money = makeMoneyFormatters({ units: data.ctx.displayUnits, ...(await getDisplayCurrency()) })
   const lender = data.ctx.perspective === "lender"
   const filter = FILTERS.find((f) => f.id === status) ?? FILTERS[0]
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import { redirect } from "next/navigation"
 import { SettingsClient, type WorkspaceStatus } from "@/components/settings/settings-client"
 import { requireUser } from "@/lib/supabase/auth"
@@ -9,7 +10,7 @@ export const metadata: Metadata = { title: "Settings" }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requireUser()
-  const [{ tab }, ctx, data] = await Promise.all([searchParams, getActiveContext(), getWorkspaceData()])
+  const [{ tab }, ctx, data, display] = await Promise.all([searchParams, getActiveContext(), getWorkspaceData(), getDisplayCurrency()])
   if (!ctx) redirect("/pending")
 
   const status: WorkspaceStatus[] = [
@@ -59,6 +60,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         company: ctx.clientName,
         canEdit: canManage(ctx),
         units: ctx.displayUnits,
+        displayCurrency: display.unavailable ?? display.currency,
+        displayFactor: display.factor,
         fiscalYearEndMonth: ctx.fiscalYearEndMonth,
         perspective: ctx.perspective,
         watchBufferPct: ctx.watchBufferPct,

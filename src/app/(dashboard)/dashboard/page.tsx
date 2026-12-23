@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import Link from "next/link"
 import { AlertOctagonIcon, AlertTriangleIcon, ArrowRightIcon, InfoIcon, LandmarkIcon, TableIcon } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -32,7 +33,7 @@ export default async function DashboardPage() {
   const data = await getWorkspaceData()
   if (!data) redirect("/pending")
   const { ctx } = data
-  const money = makeMoneyFormatters({ units: ctx.displayUnits })
+  const money = makeMoneyFormatters({ units: ctx.displayUnits, ...(await getDisplayCurrency()) })
   const lender = ctx.perspective === "lender"
 
   if (data.loadError) {

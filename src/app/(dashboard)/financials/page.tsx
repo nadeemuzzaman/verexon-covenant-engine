@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import { EvidenceBadge } from "@/components/covenants/evidence-badge"
 import { periodGrade } from "@/lib/covenants/evidence"
 import Link from "next/link"
@@ -25,7 +26,7 @@ const SOURCE = { manual: "Entered", upload: "Uploaded", cfo_suite: "CFO Suite", 
 export default async function FinancialsPage({ searchParams }: { searchParams: Promise<{ borrower?: string }> }) {
   const [{ borrower: wanted }, data] = await Promise.all([searchParams, getWorkspaceData()])
   if (!data) redirect("/pending")
-  const money = makeMoneyFormatters({ units: data.ctx.displayUnits })
+  const money = makeMoneyFormatters({ units: data.ctx.displayUnits, ...(await getDisplayCurrency()) })
   const lender = data.ctx.perspective === "lender"
 
   const borrowers = data.borrowers

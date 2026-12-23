@@ -1,5 +1,8 @@
 "use server"
 
+import { getDisplayCurrency } from "@/lib/display-currency"
+import { isCurrency } from "@/lib/currencies"
+
 import { revalidatePath } from "next/cache"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { getActiveContext } from "@/lib/workspace"
@@ -63,6 +66,12 @@ export async function updateWorkspaceSettingsAction(_prev: SettingsFormState, fo
     p_signatory_title: text(formData.get("signatoryTitle")),
   })
   if (error) return { error: dbMessage(error) }
+  const currency = String(formData.get("displayCurrency") ?? "")
+  if (currency && currency !== (await getDisplayCurrency()).currency) {
+    if (!isCurrency(currency)) return { error: "Choose a currency from the list." }
+    const res = await c.supabase.rpc("cov_set_display_currency", { p_currency: currency })
+    if (res.error) return { error: dbMessage(res.error) }
+  }
   return done("Workspace settings saved. Every page and test now uses them.")
 }
 

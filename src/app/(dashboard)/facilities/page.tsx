@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { PlusIcon } from "lucide-react"
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Facilities and covenants" }
 export default async function FacilitiesPage() {
   const data = await getWorkspaceData()
   if (!data) redirect("/pending")
-  const money = makeMoneyFormatters({ units: data.ctx.displayUnits })
+  const money = makeMoneyFormatters({ units: data.ctx.displayUnits, ...(await getDisplayCurrency()) })
   const lender = data.ctx.perspective === "lender"
   const canAdd = !lender || data.borrowers.length > 0
 

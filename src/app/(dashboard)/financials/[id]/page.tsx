@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import { notFound, redirect } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { AdjustmentForm, DeleteAdjustmentButton } from "@/components/covenants/release-forms"
@@ -18,7 +19,7 @@ export default async function EditPeriodPage({ params }: { params: Promise<{ id:
   const p = data.periods.find((x) => x.id === id)
   if (!p) notFound()
   const borrower = data.borrowers.find((b) => b.id === p.borrowerId)
-  const money = makeMoneyFormatters({ units: data.ctx.displayUnits })
+  const money = makeMoneyFormatters({ units: data.ctx.displayUnits, ...(await getDisplayCurrency()) })
   const items = p.adjustments ?? []
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 pt-0 md:p-6 md:pt-0">
