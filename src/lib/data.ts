@@ -153,6 +153,8 @@ export function toCovenant(r: Row): Covenant {
     // Present only when set, so certificates prepared before these settings
     // existed keep the same inputs fingerprint (COV-10, COV-27).
     ...(r.no_consecutive_cures === true ? { noConsecutiveCures: true } : {}),
+    // COV-R3-06: present only when the cure stays in its own period.
+    ...(r.cure_carry_forward === false ? { cureCarryForward: false } : {}),
     ...(typeof r.annualise_from === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.annualise_from) ? { annualiseFrom: r.annualise_from.slice(0, 10) } : {}),
     definition: s(r.definition),
     clauseReference: s(r.clause_reference),

@@ -150,6 +150,13 @@ export type Covenant = {
    */
   noConsecutiveCures?: boolean
   /**
+   * Cash-flow covenants only (interest cover, debt service cover, fixed charge
+   * cover): false when the agreement limits an EBITDA cure to the Relevant
+   * Period it cured, so its deemed EBITDA doesn't carry into later tests
+   * (COV-R3-06). Missing means it carries, as for leverage (COV-01).
+   */
+  cureCarryForward?: boolean
+  /**
    * Closing date of the facility (COV-27). For test dates whose twelve months
    * start before it, finance charges (and for debt service and fixed charge
    * cover, interest and scheduled principal) are the figures since closing,

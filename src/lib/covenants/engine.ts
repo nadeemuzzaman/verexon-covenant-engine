@@ -8,6 +8,7 @@ import "server-only"
 import { METRICS, computeMetric, type CureApplication } from "./metrics"
 import { addMonths, monthIndex, readableDate, toMonthEnd } from "./periods"
 import { CURE_TREATMENT_LABEL } from "./engine-labels"
+import { fmtMetric } from "./format"
 import type { CarriedCure, Covenant, Cure, CureTreatment, FinancialPeriod, Frequency, TestResult, TestStatus } from "./types"
 
 export { CURE_TREATMENT_LABEL, FREQUENCY_LABEL, STATUS_LABEL, STATUS_RANK } from "./engine-labels"
@@ -80,6 +81,7 @@ export type RunOptions = {
 }
 
 const LEVERAGE: ReadonlySet<string> = new Set(["net_leverage", "total_leverage"])
+const CASH_FLOW: ReadonlySet<string> = new Set(["interest_cover", "dscr", "fccr"])
 
 /**
  * Where an equity cure goes for this covenant (COV-02). Leverage covenants
@@ -108,6 +110,8 @@ function carriedCures(
   memo: Map<string, TestResult>,
 ): CarriedCure[] {
   if (cureApplication(cov) !== "ebitda" || !cov.equityCureAllowed) return []
+  // COV-R3-06: some agreements limit a cash-flow cure to the period it cured.
+  if (cov.cureCarryForward === false && CASH_FLOW.has(cov.metric)) return []
   const windowStart = monthIndex(testDate) - 11
   const dates = [
     ...new Set(
@@ -125,6 +129,26 @@ function carriedCures(
     out.push({ testDate: d, amount, reference: prior.cureApplied.reference, periodIds: prior.periodIds })
   }
   return out
+}
+
+/**
+ * The smallest whole cure amount that would restore compliance, or null when
+ * none would (for example EBITDA cures can't fix a negative-EBITDA forced
+ * breach). The cure is monotonic in every metric, so bisection is exact to
+ * the unit.
+ */
+function cureNeeded(passesWith: (amount: number) => boolean, tried: number): number | null {
+  let lo = Math.max(tried, 0)
+  let hi = Math.max(tried * 2, 1)
+  for (let i = 0; i < 60 && !passesWith(hi); i++) hi *= 2
+  if (!passesWith(hi)) return null
+  for (let i = 0; i < 80 && hi - lo > 0.5; i++) {
+    const mid = (lo + hi) / 2
+    if (passesWith(mid)) hi = mid
+    else lo = mid
+  }
+  const whole = Math.ceil(hi - 1e-9)
+  return passesWith(whole) ? whole : whole + 1
 }
 
 function runTestMemo(cov: Covenant, testDate: string, periods: FinancialPeriod[], cures: Cure[], opts: RunOptions, memo: Map<string, TestResult>): TestResult {
@@ -224,7 +248,9 @@ export function runTest(
   if (!outcome.ok && equityCure && application && equityCure.amount) {
     const cured = computeMetric(def, { periods, testDate, threshold, cure: { target: application, amount: equityCure.amount }, definition: cov.ebitdaDefinition, deemedEbitda, annualiseFrom })
     const cOutcome = evaluate(cured)
-    const treatment: CureTreatment = application
+    // A debt cure on total leverage repays debt; on net leverage it reduces net
+    // debt (COV-R3-06: the note now says what the bridge shows).
+    const treatment: CureTreatment = application === "net_debt" && cov.metric === "total_leverage" ? "debt" : application
     cureApplied = { kind: "equity_cure", amount: equityCure.amount, reference: equityCure.reference, treatment }
     // An applied cure is part of the calculation even when it is not enough,
     // so the result shows the ratio after it (COV-02: a cash cure of 20 on net
@@ -234,7 +260,12 @@ export function runTest(
       outcome = cOutcome
       notes.push(`Equity cure of ${equityCure.amount.toLocaleString("en-US")} applied ${CURE_TREATMENT_LABEL[treatment]}${equityCure.reference ? ` (${equityCure.reference})` : ""}.`)
     } else {
-      notes.push(`The recorded equity cure, applied ${CURE_TREATMENT_LABEL[treatment]} as the agreement provides, is not enough to restore compliance.`)
+      // COV-R3-06: say where the cure left the ratio and how far short it fell.
+      const dollars = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) ? `$${Math.round(n).toLocaleString("en-US")}` : "n/a")
+      const after = cured.value !== null && !cured.forcedBreach ? ` The result after the cure is ${fmtMetric(cov.metric, cured.value, dollars)} against a ${def.operator === "max" ? "maximum" : "minimum"} of ${fmtMetric(cov.metric, threshold, dollars)}.` : ""
+      const needed = cureNeeded((amount) => evaluate(computeMetric(def, { periods, testDate, threshold, cure: { target: application, amount }, definition: cov.ebitdaDefinition, deemedEbitda, annualiseFrom })).ok, equityCure.amount)
+      const short = needed !== null ? ` A cure of at least ${needed.toLocaleString("en-US")} (${(needed - equityCure.amount).toLocaleString("en-US")} more) would have been needed.` : " No cure amount would restore compliance on these figures."
+      notes.push(`The recorded equity cure of ${equityCure.amount.toLocaleString("en-US")}, applied ${CURE_TREATMENT_LABEL[treatment]} as the agreement provides, is not enough to restore compliance.${after}${short}`)
     }
   } else if (recordedCure && !application) {
     // COV-10: never ignore a recorded cure without saying so.

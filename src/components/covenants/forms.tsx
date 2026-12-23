@@ -252,6 +252,18 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
             </select>
           </Field>
         )}
+        {cure && (metric === "interest_cover" || metric === "dscr" || metric === "fccr") && (
+          <Field
+            label="A cure counts as EBITDA"
+            htmlFor="c-curecarry"
+            hint="Most agreements keep a cure as EBITDA of the cured quarter, so it also counts in the next three quarterly tests. Some limit a cash-flow cure to the Relevant Period it cured."
+          >
+            <select id="c-curecarry" name="cure_carry" className={selectCls} defaultValue={covenant?.cureCarryForward === false ? "own_period" : "carry"}>
+              <option value="carry">For the cured quarter, in every test that includes it</option>
+              <option value="own_period">For the cured test only</option>
+            </select>
+          </Field>
+        )}
         {cure && hint.curable && (
           <div className="space-y-1.5">
             <span className="block text-sm font-medium">Cure restriction</span>

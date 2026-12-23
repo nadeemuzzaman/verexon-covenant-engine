@@ -207,6 +207,10 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
   const annualiseRaw = String(fd.get("annualise_from") ?? "").trim()
   const annualiseFrom = usesFinance && annualiseRaw ? date(fd, "annualise_from") : null
   if (usesFinance && annualiseRaw && !annualiseFrom) return { ok: false, message: "Enter the closing date as a date, or leave it blank." }
+  // COV-R3-06: whether an EBITDA cure on a cash-flow covenant carries into later tests.
+  const carryRaw = String(fd.get("cure_carry") ?? "carry")
+  if (!["carry", "own_period"].includes(carryRaw)) return { ok: false, message: "Choose whether a cure counts in later tests." }
+  const cureCarryForward = !(equityCure && usesFinance && carryRaw === "own_period")
 
   const row = {
     facility_id: facilityId,
@@ -222,6 +226,7 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
     max_cures: equityCure ? maxCures : 0,
     cure_type: cureType,
     no_consecutive_cures: noConsecutive,
+    cure_carry_forward: cureCarryForward,
     annualise_from: annualiseFrom,
     definition: longText(fd, "definition", 4000),
     clause_reference: text(fd, "clause_reference", 120),
