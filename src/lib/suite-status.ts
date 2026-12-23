@@ -20,7 +20,8 @@ import { APP_KEY } from "@/lib/workspace"
  */
 export function pickSuite(raw: unknown, groups: SuiteGroup[]): SuiteKey {
   const v = Array.isArray(raw) ? raw[0] : raw
-  if (isSuiteKey(v)) return v
+  // Only a suite the switcher actually shows for this user; anything else falls back.
+  if (isSuiteKey(v) && groups.some((g) => g.key === v)) return v
   return groups.find((g) => g.products.some((p) => p.current))?.key ?? "founder"
 }
 
