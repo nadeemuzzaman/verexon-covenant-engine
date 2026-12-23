@@ -51,11 +51,14 @@ export function AdminClient({
   requireApproval,
   currentUserId,
   loadError,
+  alerts,
 }: {
   rows: AdminUserRow[]
   requireApproval: boolean
   currentUserId: string
   loadError: string | null
+  /** Server-rendered security alerts, shown under the page header. */
+  alerts?: React.ReactNode
 }) {
   const [filter, setFilter] = useState<Filter>("all")
   const [query, setQuery] = useState("")
@@ -108,6 +111,7 @@ export function AdminClient({
         title="Clients and access"
         description="Everyone who has signed up for a Verexon product (accounts are shared with CFO Suite and M&A War Room where they use the same database). Each company works in its own private workspace; only Verexon platform admins see this page."
       />
+      {alerts}
 
       {loadError && (
         <div role="alert" className="rounded-md border border-negative/30 bg-negative/10 px-3 py-2 text-sm text-negative">
