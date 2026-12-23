@@ -14,6 +14,7 @@ import { buildCertificate } from "@/lib/certificates"
 import { canManage } from "@/lib/workspace"
 import type { CovDb } from "@/lib/supabase/auth"
 import { buildSample } from "@/lib/sample"
+import { rateHit } from "@/lib/rate-limit"
 
 const FACILITY_TYPES = ["term_loan", "revolver", "unitranche", "venture_debt", "bond", "other"]
 const FREQUENCIES = ["monthly", "quarterly", "semi_annual", "annual"]
@@ -528,6 +529,7 @@ async function readSheet(file: File): Promise<Cell[][]> {
 export async function uploadFinancialsAction(_prev: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
   const s = await session()
   if (!s) return NO_SESSION
+  if (!(await rateHit(s.db, "import_user", s.ctx.profile.userId))) return { ok: false, message: "Too many imports in the last hour. Try again later." }
   const borrowerId = await resolveBorrower(s, fd)
   if (!borrowerId) return { ok: false, message: "Choose the borrower these figures belong to." }
   const file = fd.get("file")
@@ -553,6 +555,7 @@ export async function uploadFinancialsAction(_prev: ActionResult | undefined, fd
 export async function importFromCfoSuiteAction(_prev: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
   const s = await session()
   if (!s) return NO_SESSION
+  if (!(await rateHit(s.db, "import_user", s.ctx.profile.userId))) return { ok: false, message: "Too many imports in the last hour. Try again later." }
   const borrowerId = await resolveBorrower(s, fd)
   if (!borrowerId) return { ok: false, message: "Choose the borrower." }
   const { data, error } = await s.db.rpc("cov_cfo_periods")

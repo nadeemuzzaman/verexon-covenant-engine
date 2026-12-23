@@ -9,6 +9,7 @@ import { CertificateDocument } from "@/components/covenants/certificate-document
 import { BrandMark } from "@/components/brand-mark"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { hashShareToken, isShareToken } from "@/lib/share-token"
+import { clientIp, rateHit } from "@/lib/rate-limit"
 import { fmtDate } from "@/lib/covenants/format"
 import { brandTitle, getBranding } from "@/lib/branding"
 import type { CertificateSnapshot } from "@/lib/data"
@@ -41,7 +42,8 @@ export default async function SharedCertificatePage({ params }: { params: Promis
   let cert: Shared | null = null
   if (isShareToken(token)) {
     const db = await createSupabaseServerClient()
-    const { data } = db ? await db.rpc("cov_shared_certificate", { p_hash: hashShareToken(token) }) : { data: null }
+    const allowed = db ? await rateHit(db, "share_view_ip", await clientIp()) : false
+    const { data } = db && allowed ? await db.rpc("cov_shared_certificate", { p_hash: hashShareToken(token) }) : { data: null }
     cert = (data as Shared | null) ?? null
   }
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { NO_SESSION, dbMessage, session, text } from "@/lib/actions-util"
 import { canManage } from "@/lib/workspace"
 import { SHARE_DAYS, hashShareToken, newShareToken } from "@/lib/share-token"
+import { rateHit } from "@/lib/rate-limit"
 
 export type ShareResult = { ok: boolean; message: string; path?: string }
 
@@ -15,6 +16,7 @@ export async function createShareLinkAction(_prev: ShareResult | undefined, fd: 
   if (!certificateId) return { ok: false, message: "Choose the certificate." }
   const days = Number(fd.get("days"))
   if (!(SHARE_DAYS as readonly number[]).includes(days)) return { ok: false, message: "Choose how long the link works." }
+  if (!(await rateHit(s.db, "share_create_user", s.ctx.profile.userId))) return { ok: false, message: "Too many links created in the last hour. Try again later." }
   const token = newShareToken()
   const { error } = await s.db.from("cov_certificate_shares").insert({
     certificate_id: certificateId,
