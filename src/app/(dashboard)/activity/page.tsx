@@ -31,7 +31,7 @@ const FIELD_LABEL: Record<string, string> = {
   reviewed_by: "reviewed by", reviewed_at: "reviewed on", approved_by: "approved by", approved_at: "approved on",
   prepared_by: "prepared by", prepared_at: "prepared on", review_note: "review note", first_test_date: "first test date",
   equity_cure_allowed: "equity cure allowed", max_cures: "cures allowed", step_downs: "step-downs", watch_buffer_pct: "watch buffer (%)",
-  facility_type: "facility type", maturity_date: "maturity date", pik_rate_pct: "payment-in-kind rate", pik_compounding: "payment-in-kind frequency", signed_date: "signed date", clause_reference: "clause",
+  facility_type: "facility type", maturity_date: "maturity date", pik_rate_pct: "payment-in-kind rate", pik_compounding: "payment-in-kind frequency", cert_due_days: "certificate due term", signed_date: "signed date", clause_reference: "clause",
   definition_id: "EBITDA definition", lender_status: "lender decision", lender_note: "lender note", lender_decided_at: "lender decided on",
   lender_decided_by: "lender decided by", submitted_at: "sent to lender on", submitted_by: "sent to lender by", lender_email: "lender email",
   cap_pct: "overall add-back cap (%)", cap_basis: "cap basis", cap_amount: "add-back cap amount", cash_netting_cap: "cash netting cap",

@@ -118,6 +118,9 @@ export function FacilityForm({ facility, borrowers, perspective }: { facility?: 
         <Field label="Maturity" htmlFor="f-maturity">
           <Input id="f-maturity" name="maturity_date" type="date" defaultValue={facility?.maturityDate ?? ""} />
         </Field>
+        <Field label="Compliance certificate due (days after each test date)" htmlFor="f-cert-due" hint="As the agreement sets, often 45 days for a quarter. Leave blank to not track it.">
+          <Input id="f-cert-due" name="cert_due_days" inputMode="numeric" defaultValue={facility?.certDueDays ?? ""} placeholder="45" />
+        </Field>
         <Field label="Payment-in-kind interest (% a year)" htmlFor="f-pik" hint="Interest added to the amount owed instead of paid in cash. Leave blank if none.">
           <Input id="f-pik" name="pik_rate_pct" inputMode="decimal" defaultValue={facility?.pikRatePct ?? ""} placeholder="e.g. 4" />
         </Field>
