@@ -10,6 +10,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { pickSuite } from "@/lib/suite-status"
 import { APP_KEY, getActiveContext } from "@/lib/workspace"
 import { cn } from "@/lib/utils"
+import { switchCompanyAction } from "@/app/(dashboard)/suite-actions"
 
 type Search = Promise<{ s?: string | string[] }>
 
@@ -25,6 +26,12 @@ const TONE: Record<Tone, { text: string; badge: string; value: string }> = {
   act: { text: "Act", badge: "border-negative/50 text-negative", value: "text-negative" },
   watch: { text: "Watch", badge: "border-warning/50 text-warning", value: "text-warning" },
   ok: { text: "OK", badge: "border-positive/40 text-positive", value: "text-positive" },
+}
+
+/** Opens another of the user's companies in Covenant Engine (the database checks membership). */
+async function openCompany(formData: FormData) {
+  "use server"
+  await switchCompanyAction(String(formData.get("company") ?? ""))
 }
 
 function ToneBadge({ tone }: { tone: Tone }) {
@@ -96,7 +103,14 @@ export default async function SuitePage({ searchParams }: { searchParams: Search
             const href = c.current ? HOME : c.href
             const updated = updatedLabel(c.updatedAt, now)
             const openText = `Open ${c.appName}`
-            const open = c.current ? (
+            const open = !c.current && c.appKey === APP_KEY ? (
+              <form action={openCompany}>
+                <input type="hidden" name="company" value={c.workspaceId} />
+                <button type="submit" className="inline-flex items-center gap-1 text-sm font-medium text-gold-text hover:underline dark:text-gold">
+                  Switch to this company<span className="sr-only">: {c.workspaceName}</span> <ArrowRightIcon aria-hidden className="size-3.5" />
+                </button>
+              </form>
+            ) : c.current ? (
               <Link href={href} className="inline-flex items-center gap-1 text-sm font-medium text-gold-text hover:underline dark:text-gold">
                 {openText} <ArrowRightIcon aria-hidden className="size-3.5" />
               </Link>
