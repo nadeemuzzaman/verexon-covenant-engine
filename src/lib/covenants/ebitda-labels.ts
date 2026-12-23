@@ -10,6 +10,7 @@ export const ADJUSTMENT_LABEL: Record<AdjustmentCategory, string> = {
   non_cash_items: "Non-cash items",
   run_rate_synergies: "Run-rate cost savings and synergies",
   pro_forma_acquisitions: "Pro forma EBITDA of acquisitions",
+  definitional: "Items the definition itself sets (not add-backs)",
   other: "Other adjustments",
 }
 
@@ -20,6 +21,7 @@ export const ADJUSTMENT_HINT: Record<AdjustmentCategory, string> = {
   non_cash_items: "Share-based pay, impairments, unrealised losses.",
   run_rate_synergies: "Savings expected but not yet in the figures, as claimed for the twelve months to this period end, net of savings already realised. Agreements usually cap these hardest.",
   pro_forma_acquisitions: "Earnings of a business acquired during the twelve months to this period end, for the months before completion.",
+  definitional: "The definition's own exclusions and inclusions: minority interests' share deducted, joint-venture or associate profits replaced by dividends received, capitalised development costs deducted, pension items. Never capped; caps measured on EBITDA before add-backs start after these.",
   other: "Anything the agreement permits that fits no other heading.",
 }
 

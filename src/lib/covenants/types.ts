@@ -65,8 +65,18 @@ export const ADJUSTMENT_CATEGORIES = [
   "non_cash_items",
   "run_rate_synergies",
   "pro_forma_acquisitions",
+  "definitional",
   "other",
 ] as const
+
+/**
+ * Items the agreement's definition itself sets (COV-41): minority interests'
+ * share, joint-venture income replaced by dividends received, capitalised
+ * development costs, pension items. Part of EBITDA as defined, never an
+ * add-back: no permission, category cap or overall cap applies, and the cap
+ * base is measured after them.
+ */
+export const DEFINITIONAL_CATEGORY = "definitional" as const
 export type AdjustmentCategory = (typeof ADJUSTMENT_CATEGORIES)[number]
 
 export type Adjustment = {

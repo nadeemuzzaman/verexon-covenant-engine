@@ -60,6 +60,8 @@ export async function saveDefinitionAction(_prev: ActionResult | undefined, fd: 
 
   const rules: Record<string, { allowed: boolean; cap_pct: number | null; cap_amount: number | null; in_overall_cap?: false }> = {}
   for (const c of ADJUSTMENT_CATEGORIES) {
+    // Items the definition itself sets have no rules (COV-41).
+    if (c === "definitional") continue
     const mode = String(fd.get(`rule_${c}`) ?? "allowed")
     const pct = amount(fd, `cap_pct_${c}`)
     const amt = amount(fd, `cap_amount_${c}`)

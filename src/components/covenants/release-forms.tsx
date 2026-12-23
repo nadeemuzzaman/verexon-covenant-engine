@@ -95,7 +95,7 @@ export function DefinitionForm({ facilityId, definition }: { facilityId: string;
             </tr>
           </thead>
           <tbody className="divide-y">
-            {ADJUSTMENT_CATEGORIES.map((c) => {
+            {ADJUSTMENT_CATEGORIES.filter((c) => c !== "definitional").map((c) => {
               const r = definition?.categoryRules[c]
               return (
                 <tr key={c}>

@@ -126,11 +126,16 @@ export function ebitdaBridge(
     else neg.set("other", (neg.get("other") ?? 0) + unitemised)
   }
 
+  // COV-41: items the definition itself sets are part of EBITDA as defined, not
+  // add-backs: outside every cap, and the cap base starts after them.
+  const definitional = (pos.get("definitional") ?? 0) + (neg.get("definitional") ?? 0)
+  pos.delete("definitional")
+  neg.delete("definitional")
   const claimedPos = [...pos.values()].reduce((s, v) => s + v, 0)
   const negatives = [...neg.values()].reduce((s, v) => s + v, 0)
 
   if (!def) {
-    const total = claimedPos + negatives
+    const total = claimedPos + negatives + definitional
     if (reported > 0 && claimedPos / reported > 0.25) {
       notes.push(`Adjustments are ${Math.round((claimedPos / reported) * 100)}% of reported EBITDA. Many facilities cap them at 15% to 25%. Record the agreement's EBITDA definition to apply its caps.`)
     }
@@ -138,7 +143,13 @@ export function ebitdaBridge(
   }
 
   const percentRules = def.capPct !== null || Object.values(def.categoryRules).some((r) => r?.capPct !== null && r?.capPct !== undefined)
-  if (reported <= 0 && percentRules) notes.push("Reported EBITDA is zero or negative, so percentage caps allow no add-backs.")
+  // Percentage caps on "EBITDA before add-backs" are measured on EBITDA as the
+  // definition sets it, after its own items (COV-41).
+  const capBase = reported + definitional
+  if (capBase <= 0 && percentRules) notes.push("Reported EBITDA is zero or negative, so percentage caps allow no add-backs.")
+  if (definitional !== 0) {
+    notes.push(`The definition's own items (${fmt(definitional)}) are part of EBITDA as defined, not add-backs, so no cap applies to them${percentRules ? "; percentage caps are measured after them" : ""}.`)
+  }
 
   // 1. Categories the agreement does not permit, then category caps. Each
   // permitted amount is inside or outside the overall cap (COV-09).
@@ -153,7 +164,7 @@ export function ebitdaBridge(
       components.push({ label: `Not permitted by the agreement: ${ADJUSTMENT_LABEL[c].toLowerCase()}`, value: -p })
       continue
     }
-    const cap = capFor(rule.capPct, rule.capAmount, Math.max(0, reported))
+    const cap = capFor(rule.capPct, rule.capAmount, Math.max(0, capBase))
     let allowedAmount = p
     if (cap !== null && p > cap) {
       components.push({ label: `Above the agreement's cap on ${ADJUSTMENT_LABEL[c].toLowerCase()}`, value: -(p - cap) })
@@ -173,8 +184,8 @@ export function ebitdaBridge(
   let overall: number | null = null
   if (def.capPct !== null && Number.isFinite(def.capPct)) {
     const p = def.capPct / 100
-    const base = Math.max(0, reported + negatives + uncapped)
-    overall = def.capBasis === "adjusted" ? (p >= 1 ? Infinity : (p * base) / (1 - p)) : p * Math.max(0, reported)
+    const base = Math.max(0, capBase + negatives + uncapped)
+    overall = def.capBasis === "adjusted" ? (p >= 1 ? Infinity : (p * base) / (1 - p)) : p * Math.max(0, capBase)
   }
   if (def.capAmount !== null && Number.isFinite(def.capAmount)) overall = overall === null ? def.capAmount : Math.min(overall, def.capAmount)
   if (overall !== null && capped > overall) {
@@ -190,7 +201,7 @@ export function ebitdaBridge(
   const permitted = capped + uncapped
 
   notes.push(`EBITDA as defined in ${def.name}${def.clauseReference ? ` (${def.clauseReference})` : ""}.`)
-  return { reported, adjustments: permitted + negatives, components, notes }
+  return { reported, adjustments: permitted + negatives + definitional, components, notes }
 }
 
 /** Cash that may be netted against debt under the agreement. */
