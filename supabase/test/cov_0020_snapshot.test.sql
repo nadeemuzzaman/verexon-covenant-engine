@@ -45,6 +45,9 @@ insert into cov.cov_facilities (id, client_id, borrower_id, name, lender, outsta
   ('f0000000-0000-0000-0000-00000000000b', 'bbbbbbbb-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-00000000000b', 'Other', 'X', 1, false);
 insert into cov.cov_lender_access (client_id, facility_id, lender_email, lender_user_id, status, invited_by) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000001', 'lender@bank.test', '00000000-0000-0000-0000-0000000000b1', 'active', '00000000-0000-0000-0000-0000000000a1');
+-- One actual period behind the certificates (cov_0021 checks the snapshot's periods).
+insert into cov.cov_financials (id, client_id, borrower_id, period_end, period_months, is_projection, source, ebitda)
+values ('e0000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', '2025-09-30', 3, false, 'manual', 100);
 -- CFO Suite's published view, as a plain table for the test.
 create table if not exists public.cfo_covenant_inputs (
   client_id uuid, period_label text, period_end date, months_in_period int, revenue numeric, ebitda numeric,
@@ -58,13 +61,13 @@ insert into public.cfo_covenant_inputs values
 -- The true snapshot for a facility and date (what the app's engine produces).
 create function pg_temp.snap(p_date text, p_status text) returns jsonb language sql as $$
   select jsonb_build_object('testDate', p_date, 'facility', jsonb_build_object('name', 'Senior Term Loan', 'outstanding', 45000000),
-    'periods', jsonb_build_array(jsonb_build_object('id', 'p1', 'periodEnd', p_date)),
+    'periods', jsonb_build_array(jsonb_build_object('id', 'e0000000-0000-0000-0000-000000000001', 'periodEnd', p_date, 'isProjection', false)),
     'results', jsonb_build_array(jsonb_build_object('label', 'Net leverage', 'status', p_status, 'value', 4.5)))
 $$;
 grant execute on function pg_temp.snap(text, text) to authenticated;
 create function pg_temp.snap2(p_sig text, p_open int, p_disc text, p_for text) returns jsonb language sql as $$
   select jsonb_build_object('testDate', '2026-09-30', 'facility', jsonb_build_object('name', 'Senior Term Loan', 'outstanding', 45000000),
-    'periods', jsonb_build_array(jsonb_build_object('id', 'p1', 'periodEnd', '2026-09-30', 'isProjection', false)),
+    'periods', jsonb_build_array(jsonb_build_object('id', 'e0000000-0000-0000-0000-000000000001', 'periodEnd', '2026-09-30', 'isProjection', false)),
     'results', jsonb_build_array(jsonb_build_object('label', 'Net leverage', 'status', 'breach', 'value', 4.5)),
     'signatory', jsonb_build_object('name', p_sig, 'title', 'CFO'), 'openIssues', p_open, 'disclaimer', p_disc, 'preparedFor', p_for)
 $$;

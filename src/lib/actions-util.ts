@@ -49,7 +49,9 @@ export function date(fd: FormData, name: string): string | null {
 export function dbMessage(e: { message?: string; code?: string } | null | undefined): string {
   if (!e) return "Something went wrong."
   if (e.code === "23505") return "That already exists. Edit the existing entry instead."
-  if (e.code === "23503") return "That refers to something that no longer exists. Refresh the page."
+  // 23503 from a foreign key is a stale reference; the database's own record guards
+  // (approved certificates, sent certificates) raise 23503 with a message to show.
+  if (e.code === "23503") return e.message && !/foreign key|violates/i.test(e.message) ? e.message : "That refers to something that no longer exists. Refresh the page."
   if (e.code === "23514") return "One of the values is outside what's allowed. Check the form."
   if (e.code === "42501") return e.message && !e.message.includes("row-level") ? e.message : "You don't have permission to do that."
   return e.message ?? "Something went wrong."

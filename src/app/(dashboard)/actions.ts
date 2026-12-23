@@ -1,5 +1,6 @@
 "use server"
 
+import { createHash } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { conversionIssue, parseBooksCurrency, rateText, toUsd } from "@/lib/covenants/cfo-currency"
@@ -459,6 +460,7 @@ async function storeParsed(
   sourceDetail: string,
   replace: boolean,
   extraIssues: Map<string, DataIssue[]> = new Map(),
+  fileSha256: string | null = null,
 ): Promise<ActionResult> {
   const { data: existingRows } = await s.db.from("cov_financials").select("*").eq("borrower_id", borrowerId)
   const existing = (existingRows ?? []).map(toPeriod)
@@ -497,6 +499,9 @@ async function storeParsed(
       ...values,
       source,
       source_detail: sourceDetail.slice(0, 200),
+      // The database requires the uploaded file's fingerprint on "uploaded file"
+      // figures, which are graded as documented (COV-R3-02).
+      source_sha256: source === "upload" ? fileSha256 : null,
       issues: [...(extraIssues.get(key(d.periodEnd, d.periodMonths)) ?? []), ...checkPeriod(d, merged, required)],
       reviewed_by: null,
       reviewed_at: null,
@@ -559,7 +564,8 @@ export async function uploadFinancialsAction(_prev: ActionResult | undefined, fd
     return { ok: false, message: `Nothing was imported: ${errors.length} problem${errors.length === 1 ? "" : "s"} to fix in the file.`, details: errors.map((e) => `${e.where}: ${e.message}`) }
   }
   if (parsed.periods.length === 0) return { ok: false, message: "No periods found in the file." }
-  const res = await storeParsed(s, borrowerId, parsed.periods, "upload", `${file.name} (${parsed.units === "full" ? "full figures" : parsed.units}${parsed.conversion ? `; ${parsed.conversion.note}` : ""})`, fd.get("replace") === "on")
+  const fileSha256 = createHash("sha256").update(Buffer.from(await file.arrayBuffer())).digest("hex")
+  const res = await storeParsed(s, borrowerId, parsed.periods, "upload", `${file.name} (${parsed.units === "full" ? "full figures" : parsed.units}${parsed.conversion ? `; ${parsed.conversion.note}` : ""})`, fd.get("replace") === "on", new Map(), fileSha256)
   const warnings = parsed.problems.filter((p) => p.severity === "warning").map((w) => `${w.where}: ${w.message}`)
   return { ...res, details: [...(res.details ?? []), ...warnings] }
 }
@@ -676,7 +682,7 @@ export async function prepareCertificateAction(_prev: ActionResult | undefined, 
 export async function transitionCertificateAction(id: string, to: "reviewed" | "approved" | "withdrawn", note: string): Promise<ActionResult> {
   const s = await session()
   if (!s) return NO_SESSION
-  const { data: cert } = await s.db.from("cov_certificates").select("facility_id, test_date, snapshot").eq("id", id).maybeSingle()
+  const { data: cert } = await s.db.from("cov_certificates").select("facility_id, test_date, snapshot, kind").eq("id", id).maybeSingle()
   if (!cert) return { ok: false, message: "That certificate wasn't found." }
   let hash: string | null = null
   let snapshot: unknown = null
@@ -688,6 +694,10 @@ export async function transitionCertificateAction(id: string, to: "reviewed" | "
     if (to === "approved" && built.data.ctx.app.requireInputReview && built.snapshot.openIssues > 0) {
       return { ok: false, message: `${built.snapshot.openIssues} input period${built.snapshot.openIssues === 1 ? " has" : "s have"} points nobody has reviewed. Review them on the Financial inputs page first.` }
     }
+    // A compliance certificate rests on actual, calculable figures only; the
+    // database checks this too (COV-R3-02).
+    if (cert.kind === "compliance" && built.usedProjection) return { ok: false, message: "A certificate can only use actual figures. One or more inputs for that date are now projections. Withdraw it and prepare a new one when actual figures are in." }
+    if (cert.kind === "compliance" && !built.allAvailable) return { ok: false, message: "Some covenants on this certificate can't be calculated from the current figures. Withdraw it and prepare a new one once the inputs are complete." }
     hash = built.fingerprint
     // The database also compares the stored results with this fresh
     // calculation, so a certificate written outside the app can't be signed off (COV-03).

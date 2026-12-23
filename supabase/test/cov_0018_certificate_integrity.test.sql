@@ -43,6 +43,9 @@ insert into cov.cov_facilities (id, client_id, borrower_id, name, lender, outsta
   ('f0000000-0000-0000-0000-00000000000b', 'bbbbbbbb-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-00000000000b', 'Other', 'X', 1, false);
 insert into cov.cov_lender_access (client_id, facility_id, lender_email, lender_user_id, status, invited_by) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000001', 'lender@bank.test', '00000000-0000-0000-0000-0000000000b1', 'active', '00000000-0000-0000-0000-0000000000a1');
+-- One actual period behind the certificates (cov_0021 checks the snapshot's periods).
+insert into cov.cov_financials (id, client_id, borrower_id, period_end, period_months, is_projection, source, ebitda)
+values ('e0000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', '2025-09-30', 3, false, 'manual', 100);
 -- CFO Suite's published view, as a plain table for the test.
 create table if not exists public.cfo_covenant_inputs (
   client_id uuid, period_label text, period_end date, months_in_period int, revenue numeric, ebitda numeric,
@@ -56,7 +59,7 @@ insert into public.cfo_covenant_inputs values
 -- The true snapshot for a facility and date (what the app's engine produces).
 create function pg_temp.snap(p_date text, p_status text) returns jsonb language sql as $$
   select jsonb_build_object('testDate', p_date, 'facility', jsonb_build_object('name', 'Senior Term Loan', 'outstanding', 45000000),
-    'periods', jsonb_build_array(jsonb_build_object('id', 'p1', 'periodEnd', p_date)),
+    'periods', jsonb_build_array(jsonb_build_object('id', 'e0000000-0000-0000-0000-000000000001', 'periodEnd', p_date, 'isProjection', false)),
     'results', jsonb_build_array(jsonb_build_object('label', 'Net leverage', 'status', p_status, 'value', 4.5)))
 $$;
 grant execute on function pg_temp.snap(text, text) to authenticated;
@@ -149,7 +152,7 @@ begin
   -- Same content, keys in another order: jsonb compares by value.
   perform cov.cov_certificate_transition(v, 'approved', 'ok', repeat('c', 64),
     jsonb_build_object('results', jsonb_build_array(jsonb_build_object('value', 4.50, 'status', 'breach', 'label', 'Net leverage')),
-                       'periods', jsonb_build_array(jsonb_build_object('periodEnd', '2026-09-30', 'id', 'p1')),
+                       'periods', jsonb_build_array(jsonb_build_object('isProjection', false, 'periodEnd', '2026-09-30', 'id', 'e0000000-0000-0000-0000-000000000001')),
                        'facility', jsonb_build_object('outstanding', 45000000, 'name', 'Senior Term Loan'),
                        'testDate', '2026-09-30', 'preparedFor', 'renamed company'));
   insert into t_res (name, ok) values ('honest certificate approved with a matching fresh snapshot', (select status = 'approved' and approved_by = auth.uid() from cov.cov_certificates where id = v));
@@ -324,8 +327,9 @@ begin
   update cov.cov_borrowers set name = 'Real Borrower Ltd' where id = 'c0000000-0000-0000-0000-000000000001';
   insert into t_res (name, ok) values ('other borrower edits still work for members', (select name = 'Real Borrower Ltd' from cov.cov_borrowers where id = 'c0000000-0000-0000-0000-000000000001'));
   -- Move a real facility under the sample borrower, then delete the sample borrower.
-  update cov.cov_facilities set borrower_id = 'c0000000-0000-0000-0000-000000000002' where id = 'f0000000-0000-0000-0000-000000000004';
+  -- (cov_0021 already refuses the move; either refusal closes the path.)
   begin
+    update cov.cov_facilities set borrower_id = 'c0000000-0000-0000-0000-000000000002' where id = 'f0000000-0000-0000-0000-000000000004';
     delete from cov.cov_borrowers where id = 'c0000000-0000-0000-0000-000000000002';
     insert into t_res (name, ok, info) values ('member can''t cascade-delete a real facility through a sample borrower', false, 'deleted');
   exception when others then insert into t_res (name, ok, info) values ('member can''t cascade-delete a real facility through a sample borrower', sqlstate = '42501', sqlerrm); end;
@@ -353,7 +357,8 @@ do $$ begin
   insert into t_res (name, ok) values ('owner can delete a facility with no approved certificates', not exists (select 1 from cov.cov_facilities where id = 'f0000000-0000-0000-0000-000000000004'));
 end $$;
 
--- Sample data with an approved sample certificate can still be removed.
+-- Sample data with an approved sample certificate can still be removed, by the
+-- owner or an admin (cov_0021: a member is refused).
 reset role;
 insert into cov.cov_certificates (client_id, facility_id, test_date, status, snapshot, inputs_hash, prepared_by, approved_by, approved_at)
 values ('aaaaaaaa-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000003', '2026-06-30', 'approved', pg_temp.snap('2026-06-30', 'pass'), repeat('9', 64),
@@ -361,8 +366,15 @@ values ('aaaaaaaa-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-0000000
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', true);
 set local role authenticated;
 do $$ begin
+  begin
+    delete from cov.cov_borrowers where is_sample;
+    insert into t_res (name, ok, info) values ('a member can''t remove sample data holding an approved certificate', false, 'deleted');
+  exception when others then insert into t_res (name, ok, info) values ('a member can''t remove sample data holding an approved certificate', sqlstate = '42501', sqlerrm); end;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
+do $$ begin
   delete from cov.cov_borrowers where is_sample;
-  insert into t_res (name, ok) values ('sample data (with an approved sample certificate) can be removed', not exists (select 1 from cov.cov_facilities where id = 'f0000000-0000-0000-0000-000000000003'));
+  insert into t_res (name, ok) values ('the owner can remove sample data (with an approved sample certificate)', not exists (select 1 from cov.cov_facilities where id = 'f0000000-0000-0000-0000-000000000003'));
 end $$;
 
 -- ---------------------------------------------------------------------------
