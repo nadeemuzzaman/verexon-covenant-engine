@@ -1,4 +1,4 @@
-import { STATUS_LABEL } from "@/lib/covenants/engine"
+import { STATUS_LABEL } from "@/lib/covenants/engine-labels"
 import { STATUS_TONE } from "@/lib/covenants/format"
 import type { TestStatus } from "@/lib/covenants/types"
 import { cn } from "@/lib/utils"

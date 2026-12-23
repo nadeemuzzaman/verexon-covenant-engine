@@ -16,7 +16,7 @@ import { DeleteCovenantButton, DeleteCureButton, DeleteFacilityButton } from "@/
 import { DefinitionForm, DeleteDefinitionButton, LenderInviteForm, RevokeLenderButton } from "@/components/covenants/release-forms"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { FACILITY_TYPE_LABEL, getWorkspaceData } from "@/lib/data"
-import { METRICS } from "@/lib/covenants/metrics"
+import { METRICS, metricFormHints } from "@/lib/covenants/metrics"
 import { FREQUENCY_LABEL } from "@/lib/covenants/engine"
 import { covenantTitle, fmtDate, fmtMetric, fmtPct, thresholdText } from "@/lib/covenants/format"
 import { makeMoneyFormatters } from "@/lib/format-prefs"
@@ -49,6 +49,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
   const borrowerPeriods = data.periods.filter((p) => p.borrowerId === facility.borrowerId)
   const money = makeMoneyFormatters({ units: data.ctx.displayUnits, ...(await getDisplayCurrency()) })
   const buffer = effectiveWatchBuffer(data.ctx)
+  const hints = metricFormHints()
   const manage = canManage(data.ctx)
   const definitions = data.definitions.filter((d) => d.facilityId === id)
   const db = await createSupabaseServerClient()
@@ -269,7 +270,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                 <details className="w-full rounded-md border">
                   <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Edit this covenant</summary>
                   <div className="space-y-4 border-t p-3">
-                    <CovenantForm facilityId={facility.id} covenant={v.covenant} defaultBuffer={buffer} definitions={definitions} />
+                    <CovenantForm facilityId={facility.id} covenant={v.covenant} defaultBuffer={buffer} definitions={definitions} hints={hints} />
                     <DeleteCovenantButton id={v.covenant.id} />
                   </div>
                 </details>
@@ -285,7 +286,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
           <CardDescription>Pick from the library, then enter the agreement&apos;s threshold, test dates and wording.</CardDescription>
         </CardHeader>
         <CardContent>
-          <CovenantForm facilityId={facility.id} defaultBuffer={buffer} definitions={definitions} />
+          <CovenantForm facilityId={facility.id} defaultBuffer={buffer} definitions={definitions} hints={hints} />
         </CardContent>
       </Card>
 

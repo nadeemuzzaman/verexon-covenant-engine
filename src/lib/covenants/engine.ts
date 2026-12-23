@@ -1,18 +1,18 @@
 // The covenant engine: test schedule, threshold in force on each date, cures
 // and waivers, status and headroom. Pure functions with no database access,
 // so every number on screen and on a certificate can be re-derived and tested.
+//
+// Server only (anti-cloning, audit CFO-06): labels live in engine-labels.ts.
 
+import "server-only"
 import { METRICS, computeMetric, type CureApplication } from "./metrics"
 import { addMonths, monthIndex, readableDate, toMonthEnd } from "./periods"
+import { CURE_TREATMENT_LABEL } from "./engine-labels"
 import type { CarriedCure, Covenant, Cure, CureTreatment, FinancialPeriod, Frequency, TestResult, TestStatus } from "./types"
 
+export { CURE_TREATMENT_LABEL, FREQUENCY_LABEL, STATUS_LABEL, STATUS_RANK } from "./engine-labels"
+
 export const FREQUENCY_MONTHS: Record<Frequency, number> = { monthly: 1, quarterly: 3, semi_annual: 6, annual: 12 }
-export const FREQUENCY_LABEL: Record<Frequency, string> = {
-  monthly: "Monthly",
-  quarterly: "Quarterly",
-  semi_annual: "Half-yearly",
-  annual: "Annually",
-}
 
 /** Test dates from the first test date up to and including `until` (month ends). */
 export function testDates(cov: Pick<Covenant, "firstTestDate" | "frequency">, until: string, max = 120): string[] {
@@ -91,15 +91,6 @@ export function cureApplication(cov: Pick<Covenant, "metric" | "cureType">): Cur
   if (!def.cureTarget) return null
   if (LEVERAGE.has(cov.metric) && cov.cureType === "debt") return "net_debt"
   return def.cureTarget
-}
-
-export const CURE_TREATMENT_LABEL: Record<CureTreatment, string> = {
-  ebitda: "as deemed EBITDA",
-  net_debt: "to reduce net debt",
-  debt: "to repay debt",
-  cash: "as cash",
-  equity: "as equity",
-  current_assets: "as cash injected into current assets",
 }
 
 /**
@@ -297,27 +288,6 @@ export function runCovenant(
   const until = addMonths(opts.today, opts.horizonMonths ?? 12)
   const memo = new Map<string, TestResult>()
   return testDates(cov, until).map((d) => runTestMemo(cov, d, periods, cures, opts, memo))
-}
-
-export const STATUS_LABEL: Record<TestStatus, string> = {
-  pass: "Compliant",
-  watch: "Watch",
-  breach: "Breach",
-  waived: "Waived",
-  cured: "Cured",
-  not_available: "Data needed",
-  upcoming: "Upcoming",
-}
-
-/** Severity for sorting: worst first. */
-export const STATUS_RANK: Record<TestStatus, number> = {
-  breach: 0,
-  not_available: 1,
-  watch: 2,
-  waived: 3,
-  cured: 4,
-  upcoming: 5,
-  pass: 6,
 }
 
 /** The test that matters now: the latest test on or before today with a result, else the latest past one. */

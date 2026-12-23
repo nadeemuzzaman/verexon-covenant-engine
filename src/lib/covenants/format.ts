@@ -1,7 +1,7 @@
 // Display helpers for covenant values. Ratios read "2.70x"; amounts use the
 // workspace's money formatter (always US dollars).
 
-import { METRICS } from "./metrics"
+import { METRIC_LABELS } from "./metrics-labels"
 import type { MetricKey, TestStatus } from "./types"
 import { NOT_MEANINGFUL } from "@/lib/financial-format"
 
@@ -14,16 +14,16 @@ export function fmtPct(v: number | null | undefined, digits = 0): string {
 }
 
 export function fmtMetric(metric: MetricKey, v: number | null | undefined, money: (n: number | null | undefined) => string): string {
-  return METRICS[metric].kind === "ratio" ? fmtRatio(v) : money(v)
+  return METRIC_LABELS[metric].kind === "ratio" ? fmtRatio(v) : money(v)
 }
 
 export function thresholdText(metric: MetricKey, threshold: number, money: (n: number | null | undefined) => string): string {
-  const def = METRICS[metric]
+  const def = METRIC_LABELS[metric]
   return `${def.operator === "max" ? "Max" : "Min"} ${fmtMetric(metric, threshold, money)}`
 }
 
 export function covenantTitle(c: { metric: MetricKey; label: string | null }): string {
-  return c.label?.trim() || METRICS[c.metric].name
+  return c.label?.trim() || METRIC_LABELS[c.metric].name
 }
 
 export function fmtDate(iso: string | null | undefined): string {

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { saveBorrowerAction, saveBorrowerRatingAction, saveCovenantAction, saveCureAction, saveFacilityAction } from "@/app/(dashboard)/actions"
 import { RISK_RATINGS } from "@/lib/covenants/watchlist"
-import { METRIC_LIST, METRICS } from "@/lib/covenants/metrics"
+import { METRIC_LABEL_LIST, METRIC_LABELS, type MetricFormHint } from "@/lib/covenants/metrics-labels"
 import type { Covenant, EbitdaDefinition, MetricKey } from "@/lib/covenants/types"
 import type { Borrower, Facility } from "@/lib/data"
 import { FACILITY_TYPE_LABEL } from "@/lib/facility-labels"
@@ -150,12 +150,13 @@ export function FacilityForm({ facility, borrowers, perspective }: { facility?: 
   )
 }
 
-export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions = [] }: { facilityId: string; covenant?: Covenant; defaultBuffer: number; definitions?: EbitdaDefinition[] }) {
+export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions = [], hints }: { facilityId: string; covenant?: Covenant; defaultBuffer: number; definitions?: EbitdaDefinition[]; hints: Record<MetricKey, MetricFormHint> }) {
   const [state, action, pending] = useActionState(saveCovenantAction, undefined)
   const [formRef, onSubmit] = useFormSubmit(action, state)
   const [metric, setMetric] = useState<MetricKey>(covenant?.metric ?? "net_leverage")
   const [cure, setCure] = useState(covenant?.equityCureAllowed ?? false)
-  const def = METRICS[metric]
+  const def = METRIC_LABELS[metric]
+  const hint = hints[metric]
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
       <input type="hidden" name="facility_id" value={facilityId} />
@@ -163,18 +164,18 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
       <div className="grid gap-4 md:grid-cols-3">
         <Field label="Covenant" htmlFor="c-metric" className="md:col-span-2">
           <select id="c-metric" name="metric" className={selectCls} value={metric} onChange={(e) => setMetric(e.target.value as MetricKey)}>
-            {METRIC_LIST.map((m) => (
+            {METRIC_LABEL_LIST.map((m) => (
               <option key={m.key} value={m.key}>{m.name} ({m.operator === "max" ? "maximum" : "minimum"})</option>
             ))}
           </select>
         </Field>
-        <Field label={def.kind === "ratio" ? `${def.operator === "max" ? "Maximum" : "Minimum"} (x)` : `${def.operator === "max" ? "Maximum" : "Minimum"} ($)`} htmlFor="c-threshold" hint={`Typical: ${def.typical}`}>
+        <Field label={def.kind === "ratio" ? `${def.operator === "max" ? "Maximum" : "Minimum"} (x)` : `${def.operator === "max" ? "Maximum" : "Minimum"} ($)`} htmlFor="c-threshold" hint={`Typical: ${hint.typical}`}>
           <Input id="c-threshold" name="threshold" inputMode="decimal" key={metric} defaultValue={covenant?.metric === metric ? covenant.threshold : def.defaultThreshold} required />
         </Field>
       </div>
       <p className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">Calculation: </span>
-        {def.formula}. {def.purpose}
+        {hint.formula}. {hint.purpose}
       </p>
       <div className="grid gap-4 md:grid-cols-4">
         <Field label="Name on reports" htmlFor="c-label" hint="Optional. Defaults to the covenant name.">
@@ -195,7 +196,7 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
           <Input id="c-clause" name="clause_reference" defaultValue={covenant?.clauseReference ?? ""} maxLength={120} placeholder="e.g. Clause 22.2(a)" />
         </Field>
       </div>
-      {def.flows.includes("ebitda") || metric === "net_leverage" ? (
+      {hint.usesEbitda || metric === "net_leverage" ? (
         <Field
           label="EBITDA definition"
           htmlFor="c-ebitda-def"
@@ -230,11 +231,11 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
         <div className="space-y-1.5">
           <span className="block text-sm font-medium">Equity cure</span>
           <label className="flex h-9 items-center gap-2 text-sm">
-            <input type="checkbox" name="equity_cure_allowed" checked={cure} onChange={(e) => setCure(e.target.checked)} className="size-4 accent-[var(--primary)]" disabled={!def.cureTarget} />
-            {def.cureTarget ? "The agreement allows equity cures" : "Not applicable to this covenant"}
+            <input type="checkbox" name="equity_cure_allowed" checked={cure} onChange={(e) => setCure(e.target.checked)} className="size-4 accent-[var(--primary)]" disabled={!hint.curable} />
+            {hint.curable ? "The agreement allows equity cures" : "Not applicable to this covenant"}
           </label>
         </div>
-        {cure && def.cureTarget && (
+        {cure && hint.curable && (
           <Field label="Cures allowed over the life of the facility" htmlFor="c-maxcures">
             <Input id="c-maxcures" name="max_cures" type="number" min={1} max={10} defaultValue={covenant?.maxCures || 2} />
           </Field>
@@ -251,7 +252,7 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
             </select>
           </Field>
         )}
-        {cure && def.cureTarget && (
+        {cure && hint.curable && (
           <div className="space-y-1.5">
             <span className="block text-sm font-medium">Cure restriction</span>
             <label className="flex h-9 items-center gap-2 text-sm">

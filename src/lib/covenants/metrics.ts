@@ -6,19 +6,19 @@
 // also carries the agreement's own wording (definition, clause reference),
 // shown next to the result. The calculation here is the standard one; where
 // the agreement differs, the user records the difference and an adjustment.
+//
+// Server only (anti-cloning, audit CFO-06): the browser imports names and
+// units from metrics-labels.ts; forms receive display text as props.
 
+import "server-only"
 import { ebitdaBridge, nettableCash, testDateClaims } from "./ebitda"
 import { fieldLabel, ltm, monthIndex, pointBalance, readableDate, selectLtmPeriods } from "./periods"
-import type { BalanceField, Component, EbitdaDefinition, FinancialPeriod, FlowField, MetricKey, Operator } from "./types"
+import { METRIC_LABELS, type MetricFormHint, type MetricLabel } from "./metrics-labels"
+import type { BalanceField, Component, EbitdaDefinition, FinancialPeriod, FlowField, MetricKey } from "./types"
 
-export type MetricKind = "ratio" | "amount"
+export type { MetricFormHint, MetricKind } from "./metrics-labels"
 
-export type MetricDef = {
-  key: MetricKey
-  name: string
-  short: string
-  operator: Operator
-  kind: MetricKind
+export type MetricDef = MetricLabel & {
   /** Plain-words formula shown to the user. */
   formula: string
   /** What the covenant protects, one sentence. */
@@ -29,195 +29,136 @@ export type MetricDef = {
   balances: BalanceField[]
   /** What an equity cure adds to. */
   cureTarget: "ebitda" | "cash" | "equity" | "current_assets" | null
-  defaultThreshold: number
 }
 
 export const METRICS: Record<MetricKey, MetricDef> = {
   net_leverage: {
-    key: "net_leverage",
-    name: "Net leverage",
-    short: "Net debt / EBITDA",
-    operator: "max",
-    kind: "ratio",
+    ...METRIC_LABELS.net_leverage,
     formula: "(Total debt - Cash) / LTM adjusted EBITDA",
     purpose: "Caps debt relative to earnings, the lender's main measure of repayment capacity.",
     typical: "Senior: 2.5x to 4.0x. Unitranche: 4.0x to 6.0x.",
     flows: ["ebitda", "ebitda_addbacks"],
     balances: ["total_debt", "cash"],
     cureTarget: "ebitda",
-    defaultThreshold: 3.5,
   },
   total_leverage: {
-    key: "total_leverage",
-    name: "Total leverage",
-    short: "Debt / EBITDA",
-    operator: "max",
-    kind: "ratio",
+    ...METRIC_LABELS.total_leverage,
     formula: "Total debt / LTM adjusted EBITDA",
     purpose: "Caps gross debt relative to earnings, without credit for cash held.",
     typical: "3.0x to 5.0x.",
     flows: ["ebitda", "ebitda_addbacks"],
     balances: ["total_debt"],
     cureTarget: "ebitda",
-    defaultThreshold: 4,
   },
   interest_cover: {
-    key: "interest_cover",
-    name: "Interest cover",
-    short: "EBITDA / Interest",
-    operator: "min",
-    kind: "ratio",
+    ...METRIC_LABELS.interest_cover,
     formula: "LTM adjusted EBITDA / LTM interest expense",
     purpose: "Checks that earnings comfortably pay the interest bill.",
     typical: "2.0x to 4.0x.",
     flows: ["ebitda", "ebitda_addbacks", "interest_expense"],
     balances: [],
     cureTarget: "ebitda",
-    defaultThreshold: 3,
   },
   dscr: {
-    key: "dscr",
-    name: "Debt service cover",
-    short: "DSCR",
-    operator: "min",
-    kind: "ratio",
+    ...METRIC_LABELS.dscr,
     formula: "(LTM adjusted EBITDA - LTM cash taxes - LTM capex) / (LTM interest + LTM scheduled principal)",
     purpose: "Checks that cash flow available for debt service covers interest and scheduled repayments.",
     typical: "1.10x to 1.35x.",
     flows: ["ebitda", "ebitda_addbacks", "taxes_paid", "capex", "interest_expense", "scheduled_principal"],
     balances: [],
     cureTarget: "ebitda",
-    defaultThreshold: 1.2,
   },
   fccr: {
-    key: "fccr",
-    name: "Fixed charge cover",
-    short: "FCCR",
-    operator: "min",
-    kind: "ratio",
+    ...METRIC_LABELS.fccr,
     formula: "(LTM adjusted EBITDA - LTM cash taxes - LTM capex) / (LTM interest + LTM scheduled principal + LTM lease payments)",
     purpose: "Like debt service cover, but also counts lease and rent payments as fixed charges.",
     typical: "1.0x to 1.25x.",
     flows: ["ebitda", "ebitda_addbacks", "taxes_paid", "capex", "interest_expense", "scheduled_principal", "lease_payments"],
     balances: [],
     cureTarget: "ebitda",
-    defaultThreshold: 1.1,
   },
   current_ratio: {
-    key: "current_ratio",
-    name: "Current ratio",
-    short: "Current ratio",
-    operator: "min",
-    kind: "ratio",
+    ...METRIC_LABELS.current_ratio,
     formula: "Current assets / Current liabilities, at the test date",
     purpose: "Checks short-term liquidity: current assets cover current obligations.",
     typical: "1.0x to 1.5x.",
     flows: [],
     balances: ["current_assets", "current_liabilities"],
     cureTarget: "current_assets",
-    defaultThreshold: 1.2,
   },
   min_liquidity: {
-    key: "min_liquidity",
-    name: "Minimum liquidity",
-    short: "Minimum cash",
-    operator: "min",
-    kind: "amount",
+    ...METRIC_LABELS.min_liquidity,
     formula: "Cash and cash equivalents at the test date",
     purpose: "Keeps a cash floor, common in venture debt and for loss-making borrowers.",
     typical: "Often 3 to 6 months of operating cash burn.",
     flows: [],
     balances: ["cash"],
     cureTarget: "cash",
-    defaultThreshold: 1_000_000,
   },
   min_net_worth: {
-    key: "min_net_worth",
-    name: "Minimum net worth",
-    short: "Net worth",
-    operator: "min",
-    kind: "amount",
+    ...METRIC_LABELS.min_net_worth,
     formula: "Total equity at the test date",
     purpose: "Keeps a cushion of shareholder capital below the lender.",
     typical: "Set against the opening balance sheet, often with a step-up.",
     flows: [],
     balances: ["total_equity"],
     cureTarget: "equity",
-    defaultThreshold: 5_000_000,
   },
   min_tangible_net_worth: {
-    key: "min_tangible_net_worth",
-    name: "Minimum tangible net worth",
-    short: "Tangible net worth",
-    operator: "min",
-    kind: "amount",
+    ...METRIC_LABELS.min_tangible_net_worth,
     formula: "Total equity - Intangible assets and goodwill, at the test date",
     purpose: "Net worth backed by tangible assets, excluding goodwill and intangibles.",
     typical: "Set against the opening balance sheet.",
     flows: [],
     balances: ["total_equity", "intangible_assets"],
     cureTarget: "equity",
-    defaultThreshold: 3_000_000,
   },
   max_capex: {
-    key: "max_capex",
-    name: "Maximum capital expenditure",
-    short: "Capex cap",
-    operator: "max",
-    kind: "amount",
+    ...METRIC_LABELS.max_capex,
     formula: "LTM capital expenditure",
     purpose: "Limits cash spent on fixed assets so it stays available for debt service.",
     typical: "Set from the business plan, often with a carry-forward.",
     flows: ["capex"],
     balances: [],
     cureTarget: null,
-    defaultThreshold: 2_000_000,
   },
   gearing: {
-    key: "gearing",
-    name: "Gearing",
-    short: "Debt / Equity",
-    operator: "max",
-    kind: "ratio",
+    ...METRIC_LABELS.gearing,
     formula: "Total debt / Total equity, at the test date",
     purpose: "Caps debt relative to shareholder capital.",
     typical: "1.0x to 2.5x.",
     flows: [],
     balances: ["total_debt", "total_equity"],
     cureTarget: "equity",
-    defaultThreshold: 2,
   },
   min_revenue: {
-    key: "min_revenue",
-    name: "Minimum revenue",
-    short: "LTM revenue",
-    operator: "min",
-    kind: "amount",
+    ...METRIC_LABELS.min_revenue,
     formula: "LTM revenue",
     purpose: "Performance floor used in venture and growth debt, where EBITDA is not yet positive.",
     typical: "Set at 70% to 80% of plan.",
     flows: ["revenue"],
     balances: [],
     cureTarget: null,
-    defaultThreshold: 10_000_000,
   },
   min_ebitda: {
-    key: "min_ebitda",
-    name: "Minimum EBITDA",
-    short: "LTM EBITDA",
-    operator: "min",
-    kind: "amount",
+    ...METRIC_LABELS.min_ebitda,
     formula: "LTM adjusted EBITDA",
     purpose: "Earnings floor, common where leverage is low or for turnaround borrowers.",
     typical: "Set at 75% to 85% of plan.",
     flows: ["ebitda", "ebitda_addbacks"],
     balances: [],
     cureTarget: "ebitda",
-    defaultThreshold: 2_000_000,
   },
 }
 
 export const METRIC_LIST: MetricDef[] = Object.values(METRICS)
+
+/** Display text for the covenant form, built on the server and passed as a prop. */
+export function metricFormHints(): Record<MetricKey, MetricFormHint> {
+  return Object.fromEntries(
+    METRIC_LIST.map((m) => [m.key, { formula: m.formula, purpose: m.purpose, typical: m.typical, usesEbitda: m.flows.includes("ebitda"), curable: m.cureTarget !== null }]),
+  ) as Record<MetricKey, MetricFormHint>
+}
 
 export type MetricComputation = {
   value: number | null

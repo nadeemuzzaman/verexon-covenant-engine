@@ -3,10 +3,15 @@
  * must deliver under each facility (annual accounts, management accounts,
  * budget and the like), when each period's item is due and whether it was
  * delivered on time. Pure functions: tested in obligations.test.ts.
+ * Server only (anti-cloning, audit CFO-06): labels and presets live in
+ * obligations-labels.ts.
  */
 
+import "server-only"
 import { testDates } from "./engine"
 import { DUE_SOON_DAYS } from "./deadlines"
+
+export { OBLIGATION_LABEL, OBLIGATION_PRESETS } from "./obligations-labels"
 
 export type ObligationFrequency = "monthly" | "quarterly" | "semi_annual" | "annual"
 
@@ -75,19 +80,3 @@ export function obligationItems(
   }
   return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.label.localeCompare(b.label))
 }
-
-export const OBLIGATION_LABEL: Record<ObligationStatus, string> = {
-  on_time: "Delivered on time",
-  late: "Delivered late",
-  overdue: "Overdue",
-  due_soon: "Due soon",
-  upcoming: "Upcoming",
-}
-
-/** Common information undertakings, offered as starting points in the form. */
-export const OBLIGATION_PRESETS: { label: string; frequency: ObligationFrequency; dueDays: number }[] = [
-  { label: "Audited annual financial statements", frequency: "annual", dueDays: 120 },
-  { label: "Quarterly management accounts", frequency: "quarterly", dueDays: 45 },
-  { label: "Monthly management accounts", frequency: "monthly", dueDays: 30 },
-  { label: "Annual budget and business plan", frequency: "annual", dueDays: 30 },
-]

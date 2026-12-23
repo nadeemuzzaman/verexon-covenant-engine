@@ -1,0 +1,71 @@
+// Anti-cloning proof (audit CFO-06; anti-cloning-plan.md). The covenant
+// engines start with `import "server-only"`, so `next build` already fails if
+// a browser component imports one. This is the second check, run after a
+// build: no long string literal of a server-only module may appear in the
+// browser chunks (.next/static/chunks). Run `pnpm build && pnpm test:bundle`.
+// Without build output the check is skipped with a message.
+
+import fs from "node:fs"
+import path from "node:path"
+import { describe, expect, it } from "vitest"
+
+const ROOT = path.resolve(__dirname, "..")
+const CHUNKS = path.join(ROOT, ".next", "static", "chunks")
+
+/** Engine modules that must stay on the server. */
+const SERVER_ONLY_ENGINES: string[] = [
+  "src/lib/covenants/metrics.ts",
+  "src/lib/covenants/engine.ts",
+  "src/lib/covenants/obligations.ts",
+]
+
+const SERVER_ONLY_RE = /^\s*import\s+["']server-only["']/m
+
+function walk(dir: string, pick: (p: string) => boolean, out: string[] = []): string[] {
+  if (!fs.existsSync(dir)) return out
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name)
+    if (e.isDirectory()) walk(p, pick, out)
+    else if (pick(p)) out.push(p)
+  }
+  return out
+}
+
+/** Every source module marked server-only (tests excluded). */
+function serverOnlyModules(): string[] {
+  return walk(path.join(ROOT, "src"), (p) => /\.tsx?$/.test(p) && !/\.test\.tsx?$/.test(p))
+    .filter((p) => SERVER_ONLY_RE.test(fs.readFileSync(p, "utf8")))
+    .map((p) => path.relative(ROOT, p).split(path.sep).join("/"))
+    .sort()
+}
+
+/** Long string literals of `source` (same rule as the platform kit's leakedStrings). */
+function longLiterals(source: string, minLength = 24): string[] {
+  const found = new Set<string>()
+  const re = /"([^"\\\n]+)"|'([^'\\\n]+)'|`([^`\\$\n]+)`/g
+  for (const m of source.matchAll(re)) {
+    const s = m[1] ?? m[2] ?? m[3] ?? ""
+    if (s.length >= minLength) found.add(s)
+  }
+  return [...found]
+}
+
+describe("server-only engines", () => {
+  it("every listed engine module starts with import \"server-only\"", () => {
+    const marked = new Set(serverOnlyModules())
+    expect(SERVER_ONLY_ENGINES.filter((m) => !marked.has(m))).toEqual([])
+  })
+})
+
+const built = fs.existsSync(CHUNKS)
+if (!built) console.warn("bundle-guard: no build output in .next/static/chunks, so the browser-bundle check is skipped. Run `pnpm build` first, then `pnpm test:bundle`.")
+
+describe.skipIf(!built)("browser bundle (after next build)", () => {
+  const browserCode = built ? walk(CHUNKS, (p) => p.endsWith(".js")).map((p) => fs.readFileSync(p, "utf8")).join("\n") : ""
+  for (const mod of serverOnlyModules()) {
+    it(`no literal of ${mod} is in the browser chunks`, () => {
+      const leaked = longLiterals(fs.readFileSync(path.join(ROOT, mod), "utf8")).filter((s) => browserCode.includes(s))
+      expect(leaked, `${mod} leaked into the browser build; if the build is stale, run pnpm build again`).toEqual([])
+    })
+  }
+})

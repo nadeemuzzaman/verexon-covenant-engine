@@ -5,7 +5,7 @@ import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Lin
 import { ANIM, GRID } from "@/components/charts/theme"
 import { useMoney } from "@/components/providers/format-provider"
 import { ChartOrTable } from "@/components/charts/chart-or-table"
-import { STATUS_LABEL } from "@/lib/covenants/engine"
+import { STATUS_LABEL } from "@/lib/covenants/engine-labels"
 import { fmtDate } from "@/lib/covenants/format"
 import type { TestStatus } from "@/lib/covenants/types"
 

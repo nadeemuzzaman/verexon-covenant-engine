@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "test:bundle": "vitest run tests/bundle-guard.test.ts",
     "test:sql": "bash supabase/test/run.sh",
     "typecheck": "tsc --noEmit"
   },
