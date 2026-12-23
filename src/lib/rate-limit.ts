@@ -9,7 +9,7 @@ import { createHash } from "node:crypto"
 import { headers } from "next/headers"
 import type { CovDb } from "@/lib/supabase/auth"
 
-export type Bucket = "sign_in_ip" | "sign_in_account" | "sign_up_ip" | "email_ip" | "email_account" | "import_user" | "share_create_user" | "share_view_ip"
+export type Bucket = "sign_in_ip" | "sign_in_account" | "sign_up_ip" | "email_ip" | "email_account" | "import_user" | "share_create_user" | "share_view_ip" | "pe_code_user"
 
 /** Limit and window (seconds) per bucket. */
 export const LIMITS: Record<Bucket, { limit: number; window: number }> = {
@@ -21,6 +21,7 @@ export const LIMITS: Record<Bucket, { limit: number; window: number }> = {
   import_user: { limit: 30, window: 3600 },
   share_create_user: { limit: 20, window: 3600 },
   share_view_ip: { limit: 60, window: 600 },
+  pe_code_user: { limit: 20, window: 3600 },
 }
 
 export const rateKey = (bucket: Bucket, value: string) => createHash("sha256").update(`verexon-cov:${bucket}:${value.trim().toLowerCase()}`, "utf8").digest("hex")

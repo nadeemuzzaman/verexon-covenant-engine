@@ -5,6 +5,8 @@ import { SettingsClient, type WorkspaceStatus } from "@/components/settings/sett
 import { requireUser } from "@/lib/supabase/auth"
 import { canManage, getActiveContext, productTitle } from "@/lib/workspace"
 import { getWorkspaceData } from "@/lib/data"
+import { createSupabaseServerClient } from "@/lib/supabase/auth"
+import { isMissingFunction } from "@/lib/pe-consent"
 
 export const metadata: Metadata = { title: "Settings" }
 
@@ -12,6 +14,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const user = await requireUser()
   const [{ tab }, ctx, data, display] = await Promise.all([searchParams, getActiveContext(), getWorkspaceData(), getDisplayCurrency()])
   if (!ctx) redirect("/pending")
+  // Investor access shows only once the platform's investor-link functions exist.
+  const db = await createSupabaseServerClient()
+  const pe = db ? await db.rpc("cov_pe_links") : null
+  const investorAccess = pe && !pe.error ? { count: Array.isArray(pe.data) ? pe.data.length : 0 } : pe && !isMissingFunction(pe.error) ? { count: 0 } : null
 
   const status: WorkspaceStatus[] = [
     {
@@ -47,6 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
 
   return (
     <SettingsClient
+      investorAccess={investorAccess}
       initialTab={tab ?? "account"}
       productTitle={productTitle(ctx)}
       account={{

@@ -31,8 +31,10 @@ const ENTITY: Record<string, string> = {
   cov_scenarios: "Forecast scenario",
   cov_lender_access: "Lender access",
   cov_certificate_messages: "Certificate message",
+  pe_links: "Investor access",
 }
 const ACTION: Record<string, string> = { insert: "added", update: "changed", delete: "deleted" }
+const PE_ACTION: Record<string, string> = { insert: "given", delete: "withdrawn" }
 
 const FIELD_LABEL: Record<string, string> = {
   risk_rating: "risk rating", on_watchlist: "watchlist", watch_reason: "watchlist reason", rated_at: "rated on", rated_by: "rated by",
@@ -137,7 +139,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                 <div key={String(it.id)} className="flex flex-col gap-0.5 px-4 py-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="text-sm font-medium">
-                      {ENTITY[String(it.entity)] ?? String(it.entity).replace(/^cov_/, "").replace(/_/g, " ")} {ACTION[String(it.action)] ?? String(it.action)}
+                      {ENTITY[String(it.entity)] ?? String(it.entity).replace(/^cov_/, "").replace(/_/g, " ")} {(it.entity === "pe_links" ? PE_ACTION : ACTION)[String(it.action)] ?? String(it.action)}
                       {summary ? <span className="font-normal text-muted-foreground">: {summary}</span> : null}
                     </p>
                     <LocalTime iso={String(it.created_at)} className="text-xs tabular-nums text-muted-foreground" />

@@ -516,7 +516,9 @@ export function SettingsClient({
   platform,
   isPlatformAdmin,
   status,
+  investorAccess = null,
 }: {
+  investorAccess?: { count: number } | null
   initialTab: string
   productTitle: string
   account: AccountInfo
@@ -564,6 +566,23 @@ export function SettingsClient({
           {tab === "account" && <AccountTab account={account} />}
           {tab === "appearance" && <AppearanceTab />}
           {tab === "workspace" && workspace && <WorkspaceTab workspace={workspace} appDefaults={appDefaults} />}
+          {tab === "workspace" && workspace && investorAccess && (
+            <Card className="mt-4" data-investor-access-card>
+              <CardHeader>
+                <CardTitle className="text-sm">Investor access</CardTitle>
+                <CardDescription>
+                  {investorAccess.count === 0
+                    ? "Not shared with any investor. A private equity investor using PE Command Center can ask to see approved compliance certificates; you accept or refuse with their one-time code."
+                    : `Approved compliance certificates are shared, read-only, with ${investorAccess.count} investor${investorAccess.count === 1 ? "" : "s"}.`}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Link href="/investor-access" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                  Manage investor access
+                </Link>
+              </CardContent>
+            </Card>
+          )}
           {tab === "app" && isPlatformAdmin && <AppTab app={appDefaults} />}
           {tab === "platform" && platform && <PlatformTab platform={platform} productTitle={productTitle} />}
           {tab === "shortcuts" && <ShortcutsTab />}
