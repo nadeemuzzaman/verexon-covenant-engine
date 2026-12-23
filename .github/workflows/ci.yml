@@ -36,6 +36,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Anti-cloning: no engine source in the browser chunks (needs the build above).
+      - name: Bundle guard
+        run: pnpm test:bundle
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -58,3 +62,24 @@ jobs:
 
       - name: Lint
         run: pnpm lint
+
+  audit:
+    # COV-06: fail on any known high or critical advisory in production dependencies.
+    name: Dependency audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
