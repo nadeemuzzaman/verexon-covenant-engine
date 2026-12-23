@@ -290,7 +290,7 @@ export function runTest(
     }
   } else if (recordedCure && !application) {
     // COV-10: never ignore a recorded cure without saying so.
-    notes.push(`An equity cure is recorded, but ${def.name.toLowerCase()} can't be cured by an equity contribution under the standard calculation, so it was not applied. If the agreement allows it, record a waiver or a threshold reset instead.`)
+    notes.push(`An equity cure is recorded, but ${def.name.toLowerCase()} can't be cured by an equity contribution under the starting-point calculation, so it was not applied. If the agreement allows it, record a waiver or a threshold reset instead.`)
   } else if (!outcome.ok && !cov.equityCureAllowed && recordedCure) {
     notes.push("An equity cure is recorded, but this covenant doesn't allow cures, so it was not applied.")
   } else if (!outcome.ok && consecutive) {

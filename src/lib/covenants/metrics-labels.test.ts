@@ -14,7 +14,10 @@ describe("metric labels (browser-safe split of metrics.ts)", () => {
   it("form hints carry display text and switches only", () => {
     const hints = metricFormHints()
     expect(Object.keys(hints).sort()).toEqual(Object.keys(METRICS).sort())
-    expect(hints.net_leverage).toEqual({ formula: METRICS.net_leverage.formula, purpose: METRICS.net_leverage.purpose, typical: METRICS.net_leverage.typical, usesEbitda: true, curable: true })
+    expect(hints.net_leverage).toEqual({ formula: METRICS.net_leverage.formula, purpose: METRICS.net_leverage.purpose, typical: METRICS.net_leverage.typical, usesEbitda: true, curable: true, usuallyDiffers: METRICS.net_leverage.usuallyDiffers })
+    expect(hints.net_leverage.usuallyDiffers).toMatch(/unrealised FX/)
+    expect(hints.interest_cover.usuallyDiffers).toMatch(/amortised arrangement fees/)
+    expect(hints.current_ratio.usuallyDiffers).toBeUndefined()
     expect(hints.max_capex.curable).toBe(false)
     expect(hints.current_ratio.usesEbitda).toBe(false)
   })

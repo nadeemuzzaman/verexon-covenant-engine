@@ -34,4 +34,4 @@ export const METRIC_LABELS: Record<MetricKey, MetricLabel> = {
 export const METRIC_LABEL_LIST: MetricLabel[] = Object.values(METRIC_LABELS)
 
 /** What the covenant form shows for each covenant: display text and two switches, nothing of the calculation. Built on the server (metricFormHints). */
-export type MetricFormHint = { formula: string; purpose: string; typical: string; usesEbitda: boolean; curable: boolean }
+export type MetricFormHint = { formula: string; purpose: string; typical: string; usesEbitda: boolean; curable: boolean; usuallyDiffers?: string }

@@ -97,7 +97,7 @@ export async function deleteDefinitionAction(id: string): Promise<ActionResult> 
   const { error } = await s.db.from("cov_definitions").delete().eq("id", id)
   if (error) return { ok: false, message: dbMessage(error) }
   refresh()
-  return { ok: true, message: "Definition deleted. Covenants that used it now use the standard calculation." }
+  return { ok: true, message: "Definition deleted. Covenants that used it now use the starting-point calculation." }
 }
 
 // ---------------------------------------------------------------------------

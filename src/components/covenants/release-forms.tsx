@@ -148,7 +148,7 @@ export function DeleteDefinitionButton({ id }: { id: string }) {
       variant="destructive"
       label="Delete definition"
       icon={<Trash2Icon className="size-3.5" />}
-      confirm="Delete this definition? Covenants that use it go back to the standard calculation."
+      confirm="Delete this definition? Covenants that use it go back to the starting-point calculation."
       action={() => deleteDefinitionAction(id)}
     />
   )

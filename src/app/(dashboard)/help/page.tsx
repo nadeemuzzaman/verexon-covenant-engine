@@ -39,7 +39,7 @@ export default async function HelpPage() {
         <CardHeader>
           <CardTitle className="text-sm">Covenant library</CardTitle>
           <CardDescription>
-            Standard definitions used for the calculation. Facility agreements define their own terms; record the agreement&apos;s wording on each covenant, and check that the two agree before a certificate is delivered.
+            Starting-point definitions used for the calculation, not a standard every agreement follows. Facility agreements define their own terms (the usual differences are listed under each formula); record the agreement&apos;s wording on each covenant, enter the differences as adjustments, and check that the two agree before a certificate is delivered.
           </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
@@ -60,7 +60,10 @@ export default async function HelpPage() {
                     <p className="max-w-xs whitespace-normal text-xs text-muted-foreground">{m.purpose}</p>
                   </TableCell>
                   <TableCell className="align-top">{m.operator === "max" ? "Maximum" : "Minimum"}</TableCell>
-                  <TableCell className="max-w-md whitespace-normal align-top text-sm">{m.formula}</TableCell>
+                  <TableCell className="max-w-md whitespace-normal align-top text-sm">
+                    {m.formula}
+                    {m.usuallyDiffers && <p className="mt-1 text-xs text-muted-foreground">Agreements usually differ: {m.usuallyDiffers}</p>}
+                  </TableCell>
                   <TableCell className="max-w-xs whitespace-normal pr-4 align-top text-sm text-muted-foreground">{m.typical}</TableCell>
                 </TableRow>
               ))}

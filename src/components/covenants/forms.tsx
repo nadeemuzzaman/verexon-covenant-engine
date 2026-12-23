@@ -174,8 +174,9 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
         </Field>
       </div>
       <p className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">Calculation: </span>
+        <span className="font-medium text-foreground">Calculation (a starting point): </span>
         {hint.formula}. {hint.purpose}
+        {hint.usuallyDiffers && <span className="mt-1 block" data-usually-differs>Agreements usually differ: {hint.usuallyDiffers}</span>}
       </p>
       <div className="grid gap-4 md:grid-cols-4">
         <Field label="Name on reports" htmlFor="c-label" hint="Optional. Defaults to the covenant name.">
@@ -203,7 +204,7 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
           hint={definitions.length ? "The agreement's definition decides which add-backs count and how far." : "Add the agreement's EBITDA definition on this page to apply its add-back caps."}
         >
           <select id="c-ebitda-def" name="definition_id" className={selectCls} defaultValue={covenant?.definitionId ?? ""}>
-            <option value="">Standard calculation (no caps)</option>
+            <option value="">Starting-point calculation (no caps)</option>
             {definitions.map((d) => (
               <option key={d.id} value={d.id}>{d.name}{d.clauseReference ? ` (${d.clauseReference})` : ""}</option>
             ))}

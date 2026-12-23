@@ -1,11 +1,12 @@
-// The covenant library: each financial covenant's standard definition, the
+// The covenant library: each financial covenant's starting-point definition, the
 // direction of the test, the inputs it needs and how it is calculated.
 //
 // Definitions follow common leveraged and mid-market facility drafting. Every
 // facility agreement defines its own terms, so each covenant in a workspace
 // also carries the agreement's own wording (definition, clause reference),
-// shown next to the result. The calculation here is the standard one; where
-// the agreement differs, the user records the difference and an adjustment.
+// shown next to the result. The calculation here is a starting point; where
+// the agreement differs (its usual exclusions are listed per metric, COV-43),
+// the user records the difference and an adjustment.
 //
 // Server only (anti-cloning, audit CFO-06): the browser imports names and
 // units from metrics-labels.ts; forms receive display text as props.
@@ -29,7 +30,13 @@ export type MetricDef = MetricLabel & {
   balances: BalanceField[]
   /** What an equity cure adds to. */
   cureTarget: "ebitda" | "cash" | "equity" | "current_assets" | null
+  /** What agreements usually exclude or add that the starting point doesn't (COV-43). */
+  usuallyDiffers?: string
 }
+
+const EBITDA_DIFFERS = "EBITDA on LMA or LSTA terms usually also leaves out unrealised FX and hedging gains and losses, pension items other than current service cost, and the share of joint-venture or associate profits (dividends received count instead). Record differences as adjustments; the definition's own items go under \"Items the definition itself sets\"."
+const FINANCE_DIFFERS = "Finance Charges usually leave out amortised arrangement fees, unrealised FX and hedging mark-to-market on debt and pension interest, and include capitalised interest. Profit-and-loss finance cost (from management accounts or CFO Suite) includes amortised fees under IFRS, so enter the agreement's Finance Charges where they differ."
+const DEBT_DIFFERS = "Total debt usually includes finance leases (all lease liabilities if the agreement isn't on frozen GAAP) and guarantees of borrowed money, counts hedging only when closed out, and leaves out shareholder loans subordinated under the intercreditor agreement."
 
 export const METRICS: Record<MetricKey, MetricDef> = {
   net_leverage: {
@@ -40,6 +47,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     flows: ["ebitda", "ebitda_addbacks"],
     balances: ["total_debt", "cash"],
     cureTarget: "ebitda",
+    usuallyDiffers: EBITDA_DIFFERS + " " + DEBT_DIFFERS,
   },
   total_leverage: {
     ...METRIC_LABELS.total_leverage,
@@ -49,6 +57,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     flows: ["ebitda", "ebitda_addbacks"],
     balances: ["total_debt"],
     cureTarget: "ebitda",
+    usuallyDiffers: EBITDA_DIFFERS + " " + DEBT_DIFFERS,
   },
   interest_cover: {
     ...METRIC_LABELS.interest_cover,
@@ -58,6 +67,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     flows: ["ebitda", "ebitda_addbacks", "interest_expense"],
     balances: [],
     cureTarget: "ebitda",
+    usuallyDiffers: EBITDA_DIFFERS + " " + FINANCE_DIFFERS,
   },
   dscr: {
     ...METRIC_LABELS.dscr,
@@ -67,6 +77,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     flows: ["ebitda", "ebitda_addbacks", "taxes_paid", "capex", "interest_expense", "scheduled_principal"],
     balances: [],
     cureTarget: "ebitda",
+    usuallyDiffers: EBITDA_DIFFERS + " " + FINANCE_DIFFERS,
   },
   fccr: {
     ...METRIC_LABELS.fccr,
@@ -76,6 +87,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     flows: ["ebitda", "ebitda_addbacks", "taxes_paid", "capex", "interest_expense", "scheduled_principal", "lease_payments"],
     balances: [],
     cureTarget: "ebitda",
+    usuallyDiffers: EBITDA_DIFFERS + " " + FINANCE_DIFFERS,
   },
   current_ratio: {
     ...METRIC_LABELS.current_ratio,
@@ -156,7 +168,7 @@ export const METRIC_LIST: MetricDef[] = Object.values(METRICS)
 /** Display text for the covenant form, built on the server and passed as a prop. */
 export function metricFormHints(): Record<MetricKey, MetricFormHint> {
   return Object.fromEntries(
-    METRIC_LIST.map((m) => [m.key, { formula: m.formula, purpose: m.purpose, typical: m.typical, usesEbitda: m.flows.includes("ebitda"), curable: m.cureTarget !== null }]),
+    METRIC_LIST.map((m) => [m.key, { formula: m.formula, purpose: m.purpose, typical: m.typical, usesEbitda: m.flows.includes("ebitda"), curable: m.cureTarget !== null, ...(m.usuallyDiffers ? { usuallyDiffers: m.usuallyDiffers } : {}) }]),
   ) as Record<MetricKey, MetricFormHint>
 }
 
