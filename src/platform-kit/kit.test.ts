@@ -3,6 +3,7 @@ import { buildSuiteHome, isSuiteKey, safePath, safeOrigin, updatedLabel } from "
 import { buildStatus, publishStatus, shortUsd } from "./status"
 import { FIRST_STEPS, suiteOnboarding } from "./onboarding"
 import { entitlementMode, planAnswer } from "./plan"
+import { asFirmRole, canApproveChange, firmCan, firmRoleLabel, invitableRoles } from "./team"
 
 const row = (o: Record<string, unknown>) => ({
   workspace_id: "w1", workspace_name: "Alpha Co", workspace_kind: "company", app_key: "cfo_suite", app_name: "CFO Suite",
@@ -120,5 +121,36 @@ describe("plan answer", () => {
     expect(entitlementMode(undefined)).toBe("open")
     expect(entitlementMode(" CLOSED ")).toBe("closed")
     expect(entitlementMode("anything")).toBe("open")
+  })
+})
+
+describe("firm team roles", () => {
+  it("grants each role only its actions", () => {
+    expect(firmCan("viewer", "read")).toBe(true)
+    expect(firmCan("viewer", "edit")).toBe(false)
+    expect(firmCan("editor", "edit")).toBe(true)
+    expect(firmCan("editor", "approve")).toBe(false)
+    expect(firmCan("approver", "approve")).toBe(true)
+    expect(firmCan("approver", "manage_team")).toBe(false)
+    expect(firmCan("admin", "manage_team")).toBe(true)
+    expect(firmCan("owner", "manage_settings")).toBe(true)
+  })
+  it("treats unknown or missing roles as no access", () => {
+    expect(firmCan(null, "read")).toBe(false)
+    expect(firmCan("member", "read")).toBe(false)
+    expect(firmCan("OWNER", "read")).toBe(false)
+    expect(asFirmRole(42)).toBeNull()
+    expect(firmRoleLabel(undefined)).toBe("No access")
+  })
+  it("keeps maker and checker apart", () => {
+    expect(canApproveChange("approver", "u2", "u1")).toBe(true)
+    expect(canApproveChange("approver", "u1", "u1")).toBe(false)
+    expect(canApproveChange("editor", "u2", "u1")).toBe(false)
+    expect(canApproveChange("owner", "", "u1")).toBe(false)
+  })
+  it("lets only the owner hand out admin", () => {
+    expect(invitableRoles("owner")).toContain("admin")
+    expect(invitableRoles("admin")).not.toContain("admin")
+    expect(invitableRoles("editor")).toEqual([])
   })
 })
