@@ -1,0 +1,1 @@
+{ "fixtures": "../_harness/fixtures.sql", "target": "borrower 'Real Borrower LLC' (is_sample=false) with facility F, active lender access and an approved 2026-06-30 compliance certificate", "actor": "member@a.test (role member)", "steps": ["direct delete (guard)", "update cov_borrowers/cov_facilities set is_sample=true", "delete the borrower"] }

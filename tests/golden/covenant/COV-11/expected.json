@@ -1,0 +1,6 @@
+{
+  "storedTotalDebt": 2015000,
+  "storedEbitdaQ4": 103000,
+  "total_leverage": { "status": ["pass", "watch"], "value": 5.0, "displayDecimals": 2, "why": "2,015,000 / 403,000 = 5.00x exactly; max 5.00x is met" },
+  "interest_cover": { "status": ["pass", "watch"], "value": 1.0075, "why": "403,000 / 400,000 = 1.0075x exactly; min 1.0075x is met" }
+}

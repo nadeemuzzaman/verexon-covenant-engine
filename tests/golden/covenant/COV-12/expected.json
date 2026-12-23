@@ -1,0 +1,10 @@
+{
+  "mustNotContain": ["each was met"],
+  "mustMatch": [
+    { "re": "waived", "why": "the confirmation statement says the waived covenant was not met and was waived" },
+    { "re": "cure", "why": "the confirmation statement says the cured covenant was met after an equity cure" },
+    { "re": "no (Event of )?Default (is|was|has occurred and is) continuing|no Default is continuing", "why": "the confirmation statement confirms no Default is continuing (LMA)" },
+    { "re": "45,000,000", "why": "the confirmation statement gives the amount outstanding as at the test date" }
+  ],
+  "mustNotMatch": [ { "re": "outstanding under the facility was \\$?40,000,000", "why": "today's balance stated as if at the test date" } ]
+}

@@ -88,6 +88,11 @@ Adjusted EBITDA = reported EBITDA + permitted adjustments (add-backs). A blank a
 - For a test date, the engine selects periods that together cover exactly the twelve months ending on that date, with no month counted twice. If the twelve months cannot be covered exactly, the metric is **not available**; it is never estimated.
 - Balance-sheet items are taken from the period ending on the test date.
 - **Blank is not zero.** A missing required figure makes the test not available and is listed as an input check.
+- **Actuals before projections.** The twelve months use actual periods wherever they cover the months; a projection (for example a full-year budget) fills only months no actual covers.
+- **Annualised after closing.** An interest cover, debt service or fixed charge covenant can record the facility's closing date. For test dates whose twelve months start before it, interest (and scheduled principal for debt service and fixed charge cover) since closing is annualised (× 12 / months since closing), as LMA and LSTA agreements provide for the first test dates after an LBO or refinancing. With no figures at all before closing (a new company), every twelve-month figure is the figure since closing, annualised. The calculation and certificate show the factor.
+- **Run-rate figures are not flows.** Each itemised adjustment counts either as its period's own flow (restructuring, one-off items) or as one figure stated as at that period end for the twelve months ending then (run-rate synergies and pro forma acquisition EBITDA, the default for those two kinds). A test-date figure counts only at the test on that date and is never added to claims made at earlier tests. Run-rate kinds entered as flows on several periods of one twelve months are flagged.
+- **Overall add-back cap scope.** Each kind of add-back is inside or outside the agreement's overall cap; new definitions start with pro forma acquisitions and non-cash items outside it, as most agreements draft. On the "after adjustments" basis the base includes the uncapped add-backs.
+- **Precision.** Figures uploaded in thousands or millions are kept to the cent, and results are compared with the threshold at nine decimals, so a ratio exactly at the limit is met.
 
 ### Thresholds, step-downs and timing
 - Each covenant has an operator (at most / at least), a threshold, optional step-downs (dated threshold changes) and a frequency (monthly, quarterly, half-yearly, annually) from a first test date.
@@ -106,6 +111,7 @@ Adjusted EBITDA = reported EBITDA + permitted adjustments (add-backs). A blank a
 ### Cures, waivers and resets
 - **Equity cure**: an amount applied to EBITDA, cash, equity or current assets as the metric defines; limited by the covenant's maximum number of cures, counted in test-date order. A cure beyond the limit is recorded but not applied, and the test says so.
 - **Leverage cure type** (set per covenant, as the agreement provides): *deemed EBITDA* adds the cure to EBITDA of the tested quarter, and that deemed EBITDA stays in every later LTM test whose twelve months still include the cured quarter (the next three quarterly tests), shown as a bridge line; *debt cure* applies the cash to reduce net debt (net leverage) or repay debt (total leverage) for that test only. Only a cure that actually cured its own test carries forward. The certificate notes which treatment was used.
+- **Cure limits** count only cures that were applied: a cure recorded for a test that passed without it, or one refused, uses nothing up (and the test says so). A covenant can bar cures at consecutive test dates. A cure recorded on a covenant that can't be cured (capex, revenue) is flagged, not silently ignored. A cure that is not enough is still shown in the calculation (the ratio after it), with the breach.
 - **Waiver**: the test is marked **waived**; the value is still shown.
 - **Threshold reset**: an amended threshold for that test date.
 
@@ -174,7 +180,9 @@ No secret keys are used by this app.
 3. Set the environment variables in Vercel and deploy from `main`.
 4. In the CFO Suite Vercel project, set `NEXT_PUBLIC_COVENANT_ENGINE_URL` to this app's URL so the CFO Suite shows its Covenant Engine tile.
 
-Local development: `pnpm install`, then `pnpm dev`. Checks: `pnpm test`, `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm build`.
+Local development: `pnpm install`, then `pnpm dev`. Checks: `pnpm test` (includes the audit's golden cases in tests/golden/covenant), `pnpm test:sql` (needs a local Postgres 16: `PSQL="psql -h <host> -p <port> -U postgres" pnpm test:sql`; builds a throwaway database from every migration and runs supabase/test and the golden SQL cases), `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm build`.
+
+Environment: `COV_RATE_LIMIT_SECRET` (server only, 32+ random characters) keys the sign-in, sign-up and email rate limits with an HMAC, so nobody can compute the key that would lock a known email out (audit COV-07). Without it the limits still work on the earlier public hash and a warning is logged.
 
 ## Pending with Nadeem
 
@@ -189,6 +197,15 @@ Local development: `pnpm install`, then `pnpm dev`. Checks: `pnpm test`, `pnpm e
 | Older copy on his PC | Whether to sync it or keep it as a backup |
 
 ## Release notes
+
+### Audit fixes, second round (23 December 2026, not yet released; migration cov_0019)
+- Interest cover and debt service annualise finance charges from a recorded closing date for the first test dates after closing (COV-27: 7.69x shown before, 2.50x now, a breach of 3.00x).
+- Run-rate synergies and pro forma acquisition EBITDA are one figure as at the test date, not summed across the twelve months (COV-28: 3.56x before, 3.89x now).
+- Actual periods win over projections in the twelve months (COV-29); the overall add-back cap covers only the kinds the agreement puts under it (COV-09); cure limits count only applied cures, consecutive cures can be barred, a cure on a covenant that can't be cured is flagged (COV-10); figures in thousands or millions are kept to the cent and compared at nine decimals (COV-11).
+- Compliance certificates say which covenants were met, met after a cure, or not met and waived, state the amount outstanding as at the test date, and confirm that no Default is continuing or describe it (COV-12; template wording to be approved by counsel).
+- Forward headroom accretes PIK interest to debt, defaulting from the PIK facilities (COV-14).
+- Rate limiter: limits and windows held by the database, per-user buckets keyed on the signed-in user, security events capped, account keys HMAC'd with a server secret (COV-07).
+- Dependabot (npm and GitHub Actions, weekly, minor and patch grouped); exceljs's unzipper and uuid pinned to patched versions; `pnpm audit --prod` clean (PLAT-02).
 
 ### Audit fixes (23 December 2026, not yet released)
 - Equity cures carry into later LTM tests that still contain the cured quarter (no false breach after a cure); each leverage covenant records whether the agreement uses an EBITDA or a debt cure.

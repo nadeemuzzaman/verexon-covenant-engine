@@ -19,4 +19,7 @@ for t in "$HERE"/*.test.sql; do
   echo "$out" | grep -qE "^FAIL|ERROR" && fails=$((fails + 1))
 done
 $PSQL -q -d postgres -c "drop database if exists $DB" >/dev/null
+# Golden SQL cases from the 23 Dec 2026 audit (each on a fresh database).
+echo "== golden (tests/golden/covenant/*/test.sql)"
+PSQL="$PSQL" bash "$HERE/../../tests/golden/covenant/_harness/run-sql.sh" "$HERE/../.." || fails=$((fails + $?))
 exit $fails

@@ -1,0 +1,13 @@
+{
+  "today": "2027-05-15",
+  "proposedSemantics": "Run-rate synergies / cost savings are a test-date (LTM-level) figure: the amount claimed in the certificate for the Relevant Period ending on that test date. Only the claim recorded on the test-date period counts; earlier claims do not accumulate. Proposed: Adjustment.basis = 'test_date' (default for run_rate_synergies), or a separate per-test-date adjustment table.",
+  "covenant": { "metric": "net_leverage", "threshold": 4.0, "firstTestDate": "2026-03-31", "equityCureAllowed": false, "maxCures": 0 },
+  "periods": [
+    { "end": "2026-03-31", "values": { "ebitda": 25, "total_debt": 420, "cash": 0 } },
+    { "end": "2026-06-30", "values": { "ebitda": 25, "total_debt": 420, "cash": 0 } },
+    { "end": "2026-09-30", "values": { "ebitda": 25, "total_debt": 420, "cash": 0 } },
+    { "end": "2026-12-31", "values": { "ebitda": 25, "total_debt": 420, "cash": 0 }, "adjustments": [ { "category": "run_rate_synergies", "amount": 10, "description": "Run-rate procurement savings not yet realised, as at 31 Dec 2026", "evidence": "Board paper Q4" } ] },
+    { "end": "2027-03-31", "values": { "ebitda": 25, "total_debt": 420, "cash": 0 }, "adjustments": [ { "category": "run_rate_synergies", "amount": 8, "description": "Run-rate savings not yet realised, as at 31 Mar 2027 (2 realised in Q1)", "evidence": "Board paper Q1" } ] }
+  ],
+  "everyQuarterCase": "Same 10 claimed as the LTM run-rate figure on each of the four 2026 quarters (what a user copying each certificate's figure would enter)."
+}

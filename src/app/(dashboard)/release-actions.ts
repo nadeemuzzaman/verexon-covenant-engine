@@ -41,15 +41,17 @@ export async function saveDefinitionAction(_prev: ActionResult | undefined, fd: 
   const netting = amount(fd, "cash_netting_cap")
   if (netting.error || (netting.value !== null && netting.value < 0)) return { ok: false, message: "The cash netting cap can't be negative." }
 
-  const rules: Record<string, { allowed: boolean; cap_pct: number | null; cap_amount: number | null }> = {}
+  const rules: Record<string, { allowed: boolean; cap_pct: number | null; cap_amount: number | null; in_overall_cap?: false }> = {}
   for (const c of ADJUSTMENT_CATEGORIES) {
     const mode = String(fd.get(`rule_${c}`) ?? "allowed")
     const pct = amount(fd, `cap_pct_${c}`)
     const amt = amount(fd, `cap_amount_${c}`)
     if (pct.error || (pct.value !== null && (pct.value <= 0 || pct.value >= 100))) return { ok: false, message: `${ADJUSTMENT_LABEL[c]}: the cap must be a percentage above 0 and below 100.` }
     if (amt.error || (amt.value !== null && amt.value < 0)) return { ok: false, message: `${ADJUSTMENT_LABEL[c]}: the cap in dollars can't be negative.` }
+    // COV-09: whether the category sits inside the overall add-back cap.
+    const outside = fd.get(`in_cap_${c}`) === "off"
     if (mode === "not_allowed") rules[c] = { allowed: false, cap_pct: null, cap_amount: null }
-    else if (pct.value !== null || amt.value !== null) rules[c] = { allowed: true, cap_pct: pct.value, cap_amount: amt.value }
+    else if (pct.value !== null || amt.value !== null || outside) rules[c] = { allowed: true, cap_pct: pct.value, cap_amount: amt.value, ...(outside ? { in_overall_cap: false as const } : {}) }
   }
 
   const row = {
@@ -94,12 +96,15 @@ export async function saveAdjustmentAction(_prev: ActionResult | undefined, fd: 
   if (amt.value === null || amt.value === 0) return { ok: false, message: "Enter the amount. Use a negative amount for a deduction, such as a one-off gain." }
   const description = text(fd, "description", 300)
   if (!description) return { ok: false, message: "Describe the adjustment so a reviewer can trace it." }
+  // COV-28: a period flow, or a figure stated as at this period end.
+  const basis = fd.get("basis") === "test_date" ? "test_date" : "period"
   const { error } = await s.db.from("cov_adjustments").insert({
     financial_id: financialId,
     category,
     amount: amt.value,
     description,
     evidence: text(fd, "evidence", 300),
+    ...(basis === "test_date" ? { basis } : {}),
   })
   if (error) return { ok: false, message: dbMessage(error) }
   refresh()

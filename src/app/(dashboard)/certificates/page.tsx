@@ -56,7 +56,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
         }
       }
       const dates = [...ready].filter(([, ok]) => ok).map(([d]) => d)
-      return { id: f.id, name: f.name, dates: dates.sort().reverse() }
+      return { id: f.id, name: f.name, dates: dates.sort().reverse(), outstanding: f.outstanding }
     })
 
   return (

@@ -1,0 +1,10 @@
+{
+  "proposedField": "Drivers.pikRatePct (percent a year, compounding quarterly), defaulted from the facility's PIK rate; PIK accretes to debt and is not cash interest",
+  "periods": [
+    { "end": "2026-03-31", "values": { "revenue": 250, "ebitda": 25, "interest_expense": 15, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0, "lease_payments": 0, "cash": 0, "total_debt": 1000 } },
+    { "end": "2026-06-30", "values": { "revenue": 250, "ebitda": 25, "interest_expense": 15, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0, "lease_payments": 0, "cash": 0, "total_debt": 1000 } },
+    { "end": "2026-09-30", "values": { "revenue": 250, "ebitda": 25, "interest_expense": 15, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0, "lease_payments": 0, "cash": 0, "total_debt": 1000 } },
+    { "end": "2026-12-31", "values": { "revenue": 250, "ebitda": 25, "interest_expense": 15, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0, "lease_payments": 0, "cash": 0, "total_debt": 1000 } }
+  ],
+  "drivers": { "quarters": 4, "revenueGrowthPct": 0, "ebitdaMarginPct": 10, "capexPctRevenue": 0, "cashTaxPctEbitda": 0, "interestRatePct": 0, "principalPerQuarter": 0, "leasePerQuarter": 0, "pikRatePct": 10 }
+}

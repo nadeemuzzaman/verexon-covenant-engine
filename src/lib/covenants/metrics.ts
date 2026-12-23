@@ -7,8 +7,8 @@
 // shown next to the result. The calculation here is the standard one; where
 // the agreement differs, the user records the difference and an adjustment.
 
-import { ebitdaBridge, nettableCash } from "./ebitda"
-import { ltm, pointBalance, readableDate, selectLtmPeriods } from "./periods"
+import { ebitdaBridge, nettableCash, testDateClaims } from "./ebitda"
+import { fieldLabel, ltm, monthIndex, pointBalance, readableDate, selectLtmPeriods } from "./periods"
 import type { BalanceField, Component, EbitdaDefinition, FinancialPeriod, FlowField, MetricKey, Operator } from "./types"
 
 export type MetricKind = "ratio" | "amount"
@@ -251,6 +251,37 @@ type Ctx = {
   deemedEbitda?: { testDate: string; amount: number }[]
   /** The agreement's own EBITDA definition, when recorded (F12). */
   definition?: EbitdaDefinition | null
+  /** Closing date from which finance charges are annualised (COV-27). */
+  annualiseFrom?: string | null
+}
+
+/**
+ * How the twelve months are built when the facility closed inside them
+ * (COV-27). "finance": EBITDA and other flows are the plain twelve-month sums;
+ * interest and scheduled principal are the figures since closing, annualised.
+ * "all": there are no figures before closing (a new company), so every flow is
+ * the figure since closing, annualised.
+ */
+export type Annualisation = { scope: "finance" | "all"; since: string; months: number; factor: number; periods: FinancialPeriod[]; straddles: FinancialPeriod | null }
+
+const FINANCE_FLOWS: ReadonlySet<FlowField> = new Set(["interest_expense", "scheduled_principal"])
+
+export function annualisation(periods: FinancialPeriod[], testDate: string, since: string | null | undefined): Annualisation | null {
+  if (!since || !/^\d{4}-\d{2}-\d{2}$/.test(since) || testDate < since) return null
+  const sel = selectLtmPeriods(periods, testDate)
+  const closeIdx = monthIndex(since)
+  const startsBefore = (p: FinancialPeriod) => monthIndex(p.periodEnd) - p.periodMonths + 1 < closeIdx
+  if (!sel.gapAt) {
+    const post = sel.chosen.filter((p) => p.periodEnd >= since)
+    const months = post.reduce((s, p) => s + p.periodMonths, 0)
+    if (months <= 0 || months >= 12) return null
+    return { scope: "finance", since, months, factor: 12 / months, periods: post, straddles: post.find(startsBefore) ?? null }
+  }
+  // Nothing before closing: build the twelve months from the figures since then.
+  if (monthIndex(sel.gapAt) >= closeIdx || !sel.chosen.length || sel.chosen.some((p) => p.periodEnd < since)) return null
+  const months = sel.chosen.reduce((s, p) => s + p.periodMonths, 0)
+  if (months <= 0 || months >= 12) return null
+  return { scope: "all", since, months, factor: 12 / months, periods: sel.chosen, straddles: sel.chosen.find(startsBefore) ?? null }
 }
 
 function finish(partial: Partial<MetricComputation>): MetricComputation {
@@ -275,8 +306,35 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
   const used = new Map<string, FinancialPeriod>()
   let missing: string | null = null
 
+  const ann = annualisation(ctx.periods, ctx.testDate, ctx.annualiseFrom)
   const flows: Partial<Record<FlowField, number>> = {}
+  const annualised = new Set<FlowField>()
+  // Sum of a flow over the periods since closing, annualised (COV-27).
+  const sinceClosing = (f: FlowField): { value: number | null; missing: string | null } => {
+    let t = 0
+    for (const p of ann!.periods) {
+      used.set(p.id, p)
+      const v = p.values[f]
+      if (f === "ebitda_addbacks") {
+        t += typeof v === "number" && Number.isFinite(v) ? v : 0
+        continue
+      }
+      if (v === null || v === undefined || !Number.isFinite(v)) return { value: null, missing: `${fieldLabel(f)} is blank for the period ending ${readableDate(p.periodEnd)}.` }
+      t += v
+    }
+    return { value: t * ann!.factor, missing: null }
+  }
   for (const f of def.flows) {
+    if (ann && (ann.scope === "all" || FINANCE_FLOWS.has(f))) {
+      const r = sinceClosing(f)
+      if (r.value === null) {
+        missing = missing ?? r.missing
+        continue
+      }
+      flows[f] = r.value
+      if (f !== "ebitda_addbacks") annualised.add(f)
+      continue
+    }
     if (f === "ebitda_addbacks") {
       // Blank adjustments mean none were claimed for that period.
       const sel = selectLtmPeriods(ctx.periods, ctx.testDate)
@@ -297,6 +355,16 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
     if (r.mixedLengths && !notes.some((n) => n.startsWith("LTM built"))) notes.push("LTM built from periods of different lengths.")
     flows[f] = r.value
   }
+  if (ann && annualised.size) {
+    const what = ann.scope === "all" ? "Every twelve-month figure" : [...annualised].map((f) => fieldLabel(f).toLowerCase()).join(" and ").replace(/^./, (c) => c.toUpperCase())
+    const m = ann.months
+    notes.push(
+      `${what} ${ann.scope !== "all" && annualised.size > 1 ? "are" : "is"} annualised from the closing date (${readableDate(ann.since)}): ${m} month${m === 1 ? "" : "s"} since closing × 12/${m}${ann.scope === "all" ? ", as there are no figures before closing" : ", so the twelve months don't mix in the capital structure before closing"}.`,
+    )
+    if (ann.straddles) notes.push(`The period ending ${readableDate(ann.straddles.periodEnd)} starts before the closing date; it is treated as if the post-closing structure applied for all of it.`)
+  }
+  // Label for a flow on the calculation: LTM, or since closing and annualised.
+  const flowLabel = (f: FlowField, ltmLabel: string) => (annualised.has(f) ? `${ltmLabel.replace(/^LTM /, "").replace(/^./, (c) => c.toUpperCase())} since closing, annualised (× 12/${ann!.months})` : ltmLabel)
   const balances: Partial<Record<BalanceField, number>> = {}
   for (const b of def.balances) {
     const r = pointBalance(ctx.periods, ctx.testDate, b)
@@ -315,7 +383,8 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
   const cureAmt = ctx.cure?.amount ?? 0
   let ebitda = 0
   if (def.flows.includes("ebitda")) {
-    const bridge = ebitdaBridge(selectLtmPeriods(ctx.periods, ctx.testDate).chosen, flows.ebitda ?? 0, ctx.definition)
+    const chosen = ann?.scope === "all" ? ann.periods : selectLtmPeriods(ctx.periods, ctx.testDate).chosen
+    const bridge = ebitdaBridge(chosen, flows.ebitda ?? 0, ctx.definition, { testDateAdjustments: testDateClaims(ctx.periods, chosen, ctx.testDate), scale: ann?.scope === "all" ? ann.factor : 1 })
     components.push(...bridge.components)
     notes.push(...bridge.notes)
     ebitda = bridge.reported + bridge.adjustments
@@ -374,7 +443,7 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
     }
     case "interest_cover": {
       const interest = flows.interest_expense ?? 0
-      components.push({ label: "LTM interest expense", value: interest, field: "interest_expense", basis: "ltm" })
+      components.push({ label: flowLabel("interest_expense", "LTM interest expense"), value: interest, field: "interest_expense", basis: "ltm" })
       // Negative interest is nearly always a sign flip in the export; passing the
       // test on it would hide a real result, so the test waits for the figure.
       if (interest < 0) return finish({ missing: "Interest expense is negative over the twelve months. Check the sign: interest expense is entered as a positive number.", notes, periodIds, projected })
@@ -409,8 +478,8 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
       components.push({ label: "LTM cash taxes", value: -taxes, field: "taxes_paid", basis: "ltm" })
       components.push({ label: "LTM capex", value: -capex, field: "capex", basis: "ltm" })
       components.push({ label: "Cash flow available", value: cfads })
-      components.push({ label: "LTM interest", value: interest, field: "interest_expense", basis: "ltm" })
-      components.push({ label: "LTM scheduled principal", value: principal, field: "scheduled_principal", basis: "ltm" })
+      components.push({ label: flowLabel("interest_expense", "LTM interest"), value: interest, field: "interest_expense", basis: "ltm" })
+      components.push({ label: flowLabel("scheduled_principal", "LTM scheduled principal"), value: principal, field: "scheduled_principal", basis: "ltm" })
       if (def.key === "fccr") components.push({ label: "LTM lease payments", value: leases, field: "lease_payments", basis: "ltm" })
       components.push({ label: def.key === "fccr" ? "Fixed charges" : "Debt service", value: service })
       if (rawCapex < 0 || rawTaxes < 0) notes.push(`${rawCapex < 0 && rawTaxes < 0 ? "Capex and taxes are" : rawCapex < 0 ? "Capex is" : "Taxes are"} negative over the twelve months, so ${rawCapex < 0 && rawTaxes < 0 ? "they are" : "it is"} counted as nil here. Enter cash outflows as positive numbers.`)

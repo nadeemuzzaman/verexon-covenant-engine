@@ -1,0 +1,18 @@
+{
+  "today": "2026-12-23",
+  "uploadSheet": [
+    ["Period end", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"],
+    ["Months in period", 3, 3, 3, 3],
+    ["Projection", "no", "no", "no", "no"],
+    ["Units", "millions"],
+    ["Revenue", 1, 1, 1, 1],
+    ["EBITDA (reported)", 0.1, 0.1, 0.1, 0.103],
+    ["Interest expense", 0.1, 0.1, 0.1, 0.1],
+    ["Total financial debt", 2.015, 2.015, 2.015, 2.015],
+    ["Cash and cash equivalents", 0, 0, 0, 0]
+  ],
+  "covenants": [
+    { "metric": "total_leverage", "operator": "max", "threshold": 5, "firstTestDate": "2025-12-31", "equityCureAllowed": false, "maxCures": 0 },
+    { "metric": "interest_cover", "operator": "min", "threshold": 1.0075, "firstTestDate": "2025-12-31", "equityCureAllowed": false, "maxCures": 0 }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "fixtures": "../_harness/fixtures.sql",
+  "actors": { "owner": "owner@a.test (a1)", "member_preparer": "member@a.test (a2)", "member_reviewer": "review@a.test (a3)", "lender": "lender@bank.test (b1), active lender access to facility F" },
+  "attacks": [
+    "member inserts cov_certificates draft with submitted_at=now(), submitted_by=self, lender_status='pending' (test date 2026-09-30)",
+    "member inserts draft with lender_status='accepted', lender_decided_by=lender (test date 2026-12-31)",
+    "member inserts cov_financials row with source='cfo_suite', reviewed_by=owner, reviewed_at=now(), issues='[]'"
+  ]
+}

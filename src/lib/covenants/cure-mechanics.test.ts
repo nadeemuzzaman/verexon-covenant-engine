@@ -118,7 +118,8 @@ describe("COV-02: the cure type follows the agreement (deemed EBITDA or debt cur
   it("test B, debt cure: (450 - 20) / 100 = 4.30x, still a breach", () => {
     const r = runTest(cov({ cureType: "debt" }), "2025-12-31", periods, [cure("2025-12-31", 20)], opts)
     expect(r.status).toBe("breach")
-    expect(r.value).toBeCloseTo(4.5, 10)
+    // The result shows the ratio after the applied cure (golden COV-02).
+    expect(r.value).toBeCloseTo(4.3, 10)
     expect(r.notes.join(" ")).toContain("applied to reduce net debt as the agreement provides, is not enough")
   })
 

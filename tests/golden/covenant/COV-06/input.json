@@ -1,0 +1,1 @@
+{ "files": ["package.json", "pnpm-lock.yaml"], "advisoryFixedIn": "16.4.1", "note": "pnpm audit --prod on 99cd76d: 5 critical, 19 high, mostly next 16.2.3" }

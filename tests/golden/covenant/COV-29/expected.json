@@ -1,0 +1,1 @@
+{ "testDate": "2026-12-31", "value": 3.8, "projected": false, "status": ["watch"], "why": "actuals: 380 / 100 = 3.80x (headroom 5% < 10% buffer); main picks the FY2026 budget: 380 / 120 = 3.17x, projected" }

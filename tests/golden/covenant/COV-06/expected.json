@@ -1,0 +1,1 @@
+{ "minNext": "16.4.1", "packages": ["next", "eslint-config-next"], "dependabotFile": ".github/dependabot.yml" }

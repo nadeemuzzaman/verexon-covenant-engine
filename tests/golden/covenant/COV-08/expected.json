@@ -1,0 +1,4 @@
+{
+  "rule": "Every redirect target, resolved with new URL(target, appOrigin), must have origin === appOrigin. Safe relative paths must still be honoured.",
+  "safeTargets": { "/dashboard": "/dashboard", "/certificates/abc?tab=1": "/certificates/abc?tab=1", "/update-password": "/update-password" }
+}

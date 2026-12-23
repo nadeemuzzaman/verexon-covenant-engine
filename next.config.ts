@@ -14,6 +14,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // exceljs is loaded from node_modules at run time instead of being bundled:
+  // its patched unzipper (pnpm override, audit PLAT-02) names an optional S3
+  // client inside a function the app never calls, which the bundler would
+  // otherwise try to resolve.
+  serverExternalPackages: ["exceljs"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]
   },

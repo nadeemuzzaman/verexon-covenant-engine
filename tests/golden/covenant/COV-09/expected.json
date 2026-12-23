@@ -1,0 +1,5 @@
+{
+  "tolerance": 1e-6,
+  "caseA": { "adjustedEbitda": 150, "why": "100 + 40 pro forma (uncapped) + 10 synergies (10 <= 15% x 100 = 15)" },
+  "caseB": { "adjustedEbitda": 165, "why": "100 + 40 pro forma (uncapped) + min(30, 25% x 100 = 25) = 165" }
+}

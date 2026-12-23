@@ -40,7 +40,7 @@ const FIELD_LABEL: Record<string, string> = {
   risk_rating: "risk rating", on_watchlist: "watchlist", watch_reason: "watchlist reason", rated_at: "rated on", rated_by: "rated by",
   reviewed_by: "reviewed by", reviewed_at: "reviewed on", approved_by: "approved by", approved_at: "approved on",
   prepared_by: "prepared by", prepared_at: "prepared on", review_note: "review note", first_test_date: "first test date",
-  equity_cure_allowed: "equity cure allowed", max_cures: "cures allowed", cure_type: "cure applied to", step_downs: "step-downs", watch_buffer_pct: "watch buffer (%)",
+  equity_cure_allowed: "equity cure allowed", max_cures: "cures allowed", cure_type: "cure applied to", no_consecutive_cures: "no consecutive cures", annualise_from: "closing date (annualised finance charges)", basis: "counts as", step_downs: "step-downs", watch_buffer_pct: "watch buffer (%)",
   facility_type: "facility type", maturity_date: "maturity date", pik_rate_pct: "payment-in-kind rate", pik_compounding: "payment-in-kind frequency", cert_due_days: "certificate due term", due_days: "due days", first_period_end: "first period end", delivered_on: "delivered on", view_count: "times opened", last_viewed_at: "last opened", revoked_at: "revoked on", expires_at: "expires on", signed_date: "signed date", clause_reference: "clause",
   definition_id: "EBITDA definition", lender_status: "lender decision", lender_note: "lender note", lender_decided_at: "lender decided on",
   lender_decided_by: "lender decided by", submitted_at: "sent to lender on", submitted_by: "sent to lender by", lender_email: "lender email",

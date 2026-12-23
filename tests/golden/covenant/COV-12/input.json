@@ -1,0 +1,17 @@
+{
+  "proposedField": "CertificateSnapshot.facility.outstandingAtTestDate (number | null), captured at preparation, editable before approval",
+  "snapshot": {
+    "facility": { "name": "Senior Term Loan", "lender": "Agent Bank", "borrower": "Real Borrower LLC", "commitment": 50000000, "outstanding": 40000000, "outstandingAtTestDate": 45000000 },
+    "testDate": "2026-06-30",
+    "results": [
+      { "covenantId": "c1", "testDate": "2026-06-30", "status": "waived", "projected": false, "value": 4.6, "threshold": 4.0, "operator": "max", "headroomPct": -0.15, "cushion": null, "components": [], "notes": ["Breach waived (Waiver letter 12 Aug 2026)."], "periodIds": [], "cureApplied": null, "metric": "net_leverage", "label": "Net leverage", "clauseReference": "22.2(a)", "definition": null },
+      { "covenantId": "c2", "testDate": "2026-06-30", "status": "cured", "projected": false, "value": 3.1, "threshold": 3.0, "operator": "min", "headroomPct": 0.033, "cushion": null, "components": [], "notes": ["Equity cure of 2,000,000 applied (Cure notice 1)."], "periodIds": [], "cureApplied": { "kind": "equity_cure", "amount": 2000000, "reference": "Cure notice 1" }, "metric": "interest_cover", "label": "Interest cover", "clauseReference": "22.2(b)", "definition": null },
+      { "covenantId": "c3", "testDate": "2026-06-30", "status": "pass", "projected": false, "value": 1.6, "threshold": 1.2, "operator": "min", "headroomPct": 0.33, "cushion": null, "components": [], "notes": [], "periodIds": [], "cureApplied": null, "metric": "dscr", "label": "Debt service cover", "clauseReference": "22.2(c)", "definition": null }
+    ],
+    "periods": [],
+    "openIssues": 0,
+    "preparedFor": "Real Borrower LLC",
+    "disclaimer": "Prepared from figures supplied by management.",
+    "signatory": { "name": "A. Director", "title": "Chief Financial Officer" }
+  }
+}

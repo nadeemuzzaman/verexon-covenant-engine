@@ -1,0 +1,7 @@
+{
+  "tolerance": 1e-9,
+  "debtCure20": { "testDate": "2025-12-31", "value": 4.3, "status": "breach", "why": "(450 - 20) / 100 = 4.30x > 4.00x" },
+  "debtCure60": { "testDate": "2025-12-31", "value": 3.9, "status": "cured", "why": "(450 - 60) / 100 = 3.90x" },
+  "debtCureNextTest": { "testDate": "2026-03-31", "value": 4.5, "status": "breach", "why": "deemed net-debt reduction applies to the cured test only" },
+  "ebitdaCure20": { "testDate": "2025-12-31", "value": 3.75, "status": "cured", "why": "regression guard: EBITDA cure 450 / 120" }
+}

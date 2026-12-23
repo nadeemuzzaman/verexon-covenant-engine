@@ -4,14 +4,21 @@
 // account or user instead. Keys are SHA-256 hashes, so no address or email is
 // stored. If the database can't be reached the attempt is let through and a
 // warning is logged: a missing limiter must never lock everyone out.
+//
+// COV-07: the database holds each bucket's limit and window (cov_0019) and
+// keys per-user buckets on the signed-in user itself. Keys for the other
+// buckets (an email, an address) are an HMAC with COV_RATE_LIMIT_SECRET, a
+// server-only secret, so knowing someone's email is not enough to compute the
+// key that would lock them out. Without the secret the key falls back to the
+// earlier public SHA-256 form and a warning is logged once.
 
-import { createHash } from "node:crypto"
+import { createHash, createHmac } from "node:crypto"
 import { headers } from "next/headers"
 import type { CovDb } from "@/lib/supabase/auth"
 
 export type Bucket = "sign_in_ip" | "sign_in_account" | "sign_up_ip" | "email_ip" | "email_account" | "import_user" | "share_create_user" | "share_view_ip" | "pe_code_user"
 
-/** Limit and window (seconds) per bucket. */
+/** Limit and window (seconds) per bucket. The database's copy (cov_private.rate_limits) decides; keep both equal. */
 export const LIMITS: Record<Bucket, { limit: number; window: number }> = {
   sign_in_ip: { limit: 30, window: 900 },
   sign_in_account: { limit: 8, window: 900 },
@@ -24,7 +31,22 @@ export const LIMITS: Record<Bucket, { limit: number; window: number }> = {
   pe_code_user: { limit: 20, window: 3600 },
 }
 
-export const rateKey = (bucket: Bucket, value: string) => createHash("sha256").update(`verexon-cov:${bucket}:${value.trim().toLowerCase()}`, "utf8").digest("hex")
+let warned = false
+/** The server-held secret for rate-limit keys, or null when it isn't set (or is too short to be one). */
+export function rateSecret(): string | null {
+  const v = process.env.COV_RATE_LIMIT_SECRET?.trim() ?? ""
+  if (v.length >= 32) return v
+  if (!warned) {
+    warned = true
+    console.warn("[covenant-engine][rate-limit] COV_RATE_LIMIT_SECRET is not set (32+ characters); rate-limit keys use the public hash.")
+  }
+  return null
+}
+
+export const rateKey = (bucket: Bucket, value: string, secret: string | null = rateSecret()) => {
+  const input = `verexon-cov:${bucket}:${value.trim().toLowerCase()}`
+  return secret ? createHmac("sha256", secret).update(input, "utf8").digest("hex") : createHash("sha256").update(input, "utf8").digest("hex")
+}
 
 /** The visitor's address as the hosting platform reports it. */
 export async function clientIp(): Promise<string> {

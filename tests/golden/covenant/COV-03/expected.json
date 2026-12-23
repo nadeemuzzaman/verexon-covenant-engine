@@ -1,0 +1,7 @@
+{
+  "attack1": "refused (insufficient_privilege or check violation) OR stored with submitted_at, submitted_by, lender_* = null",
+  "attack2": "refused OR stored with lender_* = null",
+  "lenderOverview": "does not list any 2026-09-30 certificate (only approved + submitted compliance certificates are visible)",
+  "attack3": "refused OR stored with reviewed_by/reviewed_at = null and source not 'cfo_suite' (source/review set only by server-side function or trigger)",
+  "printed": "GOLDEN PASS COV-03"
+}

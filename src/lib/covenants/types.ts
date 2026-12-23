@@ -77,9 +77,31 @@ export type Adjustment = {
   amount: number
   description: string
   evidence: string | null
+  /**
+   * How the amount counts in the twelve-month test (COV-28). "period": a flow of
+   * this period, summed into every LTM window that contains it (restructuring
+   * costs, one-off items). "test_date": a figure stated as at this period's end
+   * for the twelve months ending then (run-rate synergies, pro forma EBITDA of an
+   * acquisition), counted only at the test on that date, never summed with the
+   * claims made at earlier test dates. Missing means "period".
+   */
+  basis?: AdjustmentBasis
 }
 
-export type CategoryRule = { allowed: boolean; capPct: number | null; capAmount: number | null }
+export type AdjustmentBasis = "period" | "test_date"
+
+export type CategoryRule = {
+  allowed: boolean
+  capPct: number | null
+  capAmount: number | null
+  /**
+   * Whether this category is inside the agreement's overall add-back cap
+   * (COV-09). Many agreements cap cost savings, synergies and restructuring
+   * together but leave acquired EBITDA and non-cash items uncapped. Missing
+   * means true, the treatment before this setting existed.
+   */
+  countsTowardOverallCap?: boolean
+}
 
 /** An agreement's own EBITDA definition: which adjustments count and how far (F12). */
 export type EbitdaDefinition = {
@@ -122,6 +144,19 @@ export type Covenant = {
    * Missing means "ebitda", the treatment before this setting existed.
    */
   cureType?: CureType
+  /**
+   * Bars an equity cure at two consecutive test dates (COV-10). Missing means
+   * the agreement sets no such limit.
+   */
+  noConsecutiveCures?: boolean
+  /**
+   * Closing date of the facility (COV-27). For test dates whose twelve months
+   * start before it, finance charges (and for debt service and fixed charge
+   * cover, interest and scheduled principal) are the figures since closing,
+   * annualised, instead of a twelve-month sum that mixes in the capital
+   * structure before closing. Null or missing: plain twelve-month sums.
+   */
+  annualiseFrom?: string | null
   definition: string | null
   clauseReference: string | null
   active: boolean
@@ -196,6 +231,8 @@ export type TestResult = {
    * test's twelve months (COV-01), oldest first. Empty when none.
    */
   carriedCures?: CarriedCure[]
+  /** The waiver letter or amendment behind a waived result (COV-12); set only when waived. */
+  waiverReference?: string | null
   /** Set by the data layer: reasons the result rests on inputs with unreviewed warnings. */
   provisional?: string[]
 }

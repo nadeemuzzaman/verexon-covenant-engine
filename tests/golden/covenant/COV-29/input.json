@@ -1,0 +1,11 @@
+{
+  "today": "2027-02-15",
+  "covenant": { "metric": "net_leverage", "threshold": 4.0, "firstTestDate": "2026-12-31", "equityCureAllowed": false, "maxCures": 0 },
+  "periods": [
+    { "end": "2026-03-31", "values": { "ebitda": 25, "total_debt": 380, "cash": 0 } },
+    { "end": "2026-06-30", "values": { "ebitda": 25, "total_debt": 380, "cash": 0 } },
+    { "end": "2026-09-30", "values": { "ebitda": 25, "total_debt": 380, "cash": 0 } },
+    { "end": "2026-12-31", "values": { "ebitda": 25, "total_debt": 380, "cash": 0 } },
+    { "end": "2026-12-31", "months": 12, "projection": true, "values": { "ebitda": 120, "total_debt": 380, "cash": 0 } }
+  ]
+}

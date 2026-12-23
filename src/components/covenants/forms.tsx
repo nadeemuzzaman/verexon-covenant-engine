@@ -251,7 +251,27 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
             </select>
           </Field>
         )}
+        {cure && def.cureTarget && (
+          <div className="space-y-1.5">
+            <span className="block text-sm font-medium">Cure restriction</span>
+            <label className="flex h-9 items-center gap-2 text-sm">
+              <input type="checkbox" name="no_consecutive_cures" defaultChecked={covenant?.noConsecutiveCures ?? false} className="size-4 accent-[var(--primary)]" />
+              No cures at consecutive test dates
+            </label>
+          </div>
+        )}
       </div>
+      {(metric === "interest_cover" || metric === "dscr" || metric === "fccr") && (
+        <div className="grid gap-4 md:grid-cols-3">
+          <Field
+            label="Closing date (optional)"
+            htmlFor="c-annualise"
+            hint="For tests in the first year after closing, interest (and for debt service, scheduled principal) since closing is annualised instead of summing twelve months that include the old capital structure. Blank uses plain twelve-month sums."
+          >
+            <Input id="c-annualise" name="annualise_from" type="date" defaultValue={covenant?.annualiseFrom ?? ""} />
+          </Field>
+        </div>
+      )}
       {covenant && (
         <label className="flex items-center gap-2 text-sm">
           <input type="hidden" name="active" value={covenant.active ? "on" : "off"} />

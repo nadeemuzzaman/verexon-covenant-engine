@@ -1,0 +1,6 @@
+{
+  "tolerance": 1e-9,
+  "2026-12-31": { "adjustedEbitda": 110, "value": 3.8181818181818183, "status": ["watch", "pass"], "why": "100 + 10 claimed at the test date; 420 / 110" },
+  "2027-03-31": { "adjustedEbitda": 108, "value": 3.888888888888889, "status": ["watch", "pass"], "why": "100 + 8 (current claim only); main adds 10 + 8 = 18 -> 420 / 118 = 3.56x" },
+  "everyQuarter_2026-12-31": { "adjustedEbitda": 110, "why": "one LTM claim of 10, not 4 x 10 = 40 (main: 420 / 140 = 3.00x)" }
+}

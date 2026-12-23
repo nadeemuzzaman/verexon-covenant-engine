@@ -1,0 +1,6 @@
+{
+  "appOrigin": "https://covenant.verexonconsultancy.com",
+  "maliciousNext": ["/\\evil.example/login", "/\t/evil.example/login", "/\\/evil.example/login", "/\n/evil.example/login"],
+  "maliciousCallbackQuery": ["next=/%5Cevil.example/login", "next=/%09/evil.example/login", "next=/%5C/evil.example/login"],
+  "safeNext": ["/dashboard", "/certificates/abc?tab=1", "/update-password"]
+}

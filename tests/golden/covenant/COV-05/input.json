@@ -1,0 +1,1 @@
+{ "files": ["LICENSE", "package.json"], "note": "Repository visibility can't be tested from code; it is checked by hand at https://github.com/nadeemuzzaman/verexon-covenant-engine/settings (must read Private). These static checks cover the licence half of the finding." }

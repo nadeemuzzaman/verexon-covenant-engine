@@ -19,10 +19,61 @@ const DRIVER_LABEL: Record<string, string> = {
   ebitdaMarginPct: "EBITDA margin (%)",
   capexPctRevenue: "Capex as % of revenue",
   cashTaxPctEbitda: "Cash taxes as % of EBITDA",
-  interestRatePct: "Interest rate on debt (% a year)",
+  interestRatePct: "Cash interest rate on debt (% a year)",
+  pikRatePct: "PIK interest added to debt (% a year)",
   principalPerQuarter: "Scheduled principal per quarter ($)",
   leasePerQuarter: "Lease payments per quarter ($)",
   quarters: "Quarters forecast",
+}
+
+type Snap = Pick<Certificate, "snapshot">["snapshot"]
+
+/**
+ * The confirmation statement of a compliance certificate (COV-12): what was
+ * met, what was met only after an equity cure, what was not met and waived,
+ * the amount outstanding as at the test date, and whether a Default is
+ * continuing, in the order an LMA-style certificate gives them.
+ */
+export function confirmationStatement(snap: Snap, fmtCurrency: (v: number | null) => string, preparedAt: string): string[] {
+  const lines: string[] = []
+  const rs = snap.results
+  const name = (r: (typeof rs)[number]) => r.label
+  const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`)
+  const met = rs.filter((r) => r.status === "pass" || r.status === "watch")
+  const cured = rs.filter((r) => r.status === "cured")
+  const waived = rs.filter((r) => r.status === "waived")
+  const breached = rs.filter((r) => r.status === "breach")
+  let opening = `We confirm that, as at ${fmtDate(snap.testDate)}, the financial covenants of the facility were calculated as set out below`
+  if (!cured.length && !waived.length && !breached.length) opening += ", and each was met."
+  else opening += "."
+  lines.push(opening)
+  if (cured.length || waived.length || breached.length) {
+    const parts: string[] = []
+    if (met.length) parts.push(`${list(met.map(name))} ${met.length === 1 ? "was" : "were"} met.`)
+    for (const r of cured) {
+      const c = r.cureApplied
+      parts.push(`${name(r)} was met after an equity cure${c?.amount ? ` of ${fmtCurrency(c.amount)}` : ""}${c?.reference ? ` (${c.reference})` : ""}.`)
+    }
+    for (const r of waived) parts.push(`${name(r)} was not met; the breach was waived by the lenders${r.waiverReference ? ` (${r.waiverReference})` : ""}.`)
+    if (breached.length) parts.push(`${list(breached.map(name))} ${breached.length === 1 ? "was" : "were"} not met.`)
+    lines.push(parts.join(" "))
+  }
+  const f = snap.facility
+  if (f.outstandingAtTestDate !== undefined && f.outstandingAtTestDate !== null) {
+    lines.push(`The amount outstanding under the facility as at ${fmtDate(snap.testDate)} was ${fmtCurrency(f.outstandingAtTestDate)}.`)
+  } else if (f.outstanding !== null) {
+    lines.push(`The amount outstanding under the facility on ${fmtDate(preparedAt.slice(0, 10))}, when this certificate was prepared, was ${fmtCurrency(f.outstanding)}; the balance as at the test date was not recorded.`)
+  }
+  const disclosure = snap.defaultDisclosure?.trim() || null
+  if (!breached.length && !disclosure) {
+    lines.push("We confirm that no Default is continuing.")
+  } else {
+    const items: string[] = []
+    if (breached.length) items.push(`the financial covenant${breached.length === 1 ? "" : "s"} not met above (${list(breached.map(name))})`)
+    if (disclosure) items.push(disclosure.replace(/[.\s]+$/, ""))
+    lines.push(`The following Default is continuing: ${items.join("; ")}.`)
+  }
+  return lines
 }
 
 export function CertificateDocument({
@@ -77,11 +128,11 @@ export function CertificateDocument({
               {breaches.length === 0 ? ", with each met." : `. ${breaches.length} covenant${breaches.length === 1 ? " is" : "s are"} projected not to be met.`} The figures are a forecast, not results.
             </p>
           ) : (
-          <p className="text-sm leading-relaxed">
-            We confirm that, as at {fmtDate(snap.testDate)}, the financial covenants of the facility were calculated as set out below
-            {breaches.length === 0 ? ", and each was met." : `. ${breaches.length} covenant${breaches.length === 1 ? " was" : "s were"} not met.`}
-            {snap.facility.outstanding !== null && ` The amount outstanding under the facility was ${money.fmtCurrency(snap.facility.outstanding)}.`}
-          </p>
+          <div className="space-y-2 text-sm leading-relaxed">
+            {confirmationStatement(snap, money.fmtCurrency, cert.preparedAt).map((line, i) => (
+              <p key={i}>{line}</p>
+            ))}
+          </div>
           )}
         </section>
 
@@ -179,7 +230,7 @@ export function CertificateDocument({
                 {adjustments.map((a) => (
                   <tr key={a.id}>
                     <td className="py-1 tabular-nums">{a.period}</td>
-                    <td className="py-1">{ADJUSTMENT_LABEL[a.category]}</td>
+                    <td className="py-1">{ADJUSTMENT_LABEL[a.category]}{a.basis === "test_date" ? " (as at the period end)" : ""}</td>
                     <td className="py-1">{a.description}{a.evidence ? ` (${a.evidence})` : ""}</td>
                     <td className="py-1 text-right tabular-nums">{money.fmtCurrency(a.amount)}</td>
                   </tr>

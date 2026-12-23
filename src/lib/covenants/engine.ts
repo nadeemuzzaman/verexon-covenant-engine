@@ -57,8 +57,20 @@ export function headroomPct(value: number, threshold: number, operator: "max" | 
   return operator === "max" ? (threshold - value) / Math.abs(threshold) : (value - threshold) / Math.abs(threshold)
 }
 
+/**
+ * Compares at a fixed precision (COV-11): figures scaled from thousands or
+ * millions carry binary rounding noise (2.015 x 1e6 = 2015000.0000000002), which
+ * must never turn a ratio exactly at the threshold into a breach. Nine
+ * significant decimals is far below any precision an agreement states.
+ */
+export function atPrecision(v: number): number {
+  return Number.isFinite(v) ? Math.round(v * 1e9) / 1e9 : v
+}
+
 function passes(value: number, threshold: number, operator: "max" | "min"): boolean {
-  return operator === "max" ? value <= threshold : value >= threshold
+  const v = atPrecision(value)
+  const t = atPrecision(threshold)
+  return operator === "max" ? v <= t : v >= t
 }
 
 export type RunOptions = {
@@ -152,15 +164,25 @@ export function runTest(
   const forDate = cures.filter((c) => c.covenantId === cov.id && c.testDate === testDate)
   const reset = forDate.find((c) => c.kind === "threshold_reset")
   const waiver = forDate.find((c) => c.kind === "waiver")
-  // Equity cures count against the facility's limit in test-date order. A cure
-  // beyond the limit (for example after the covenant was edited down) is shown
-  // but not applied.
-  const priorCures = new Set(
-    cures.filter((c) => c.covenantId === cov.id && c.kind === "equity_cure" && c.testDate < testDate).map((c) => c.testDate),
-  ).size
   const recordedCure = forDate.find((c) => c.kind === "equity_cure")
-  const overLimit = !!recordedCure && cov.equityCureAllowed && priorCures >= cov.maxCures
-  const equityCure = cov.equityCureAllowed && !overLimit ? recordedCure : undefined
+  // Equity cures count against the facility's limit in test-date order, and
+  // only cures that were actually applied count (COV-10): a cure recorded for a
+  // test that passed without it, or one that was refused, uses up nothing. A
+  // cure beyond the limit is shown but not applied.
+  let priorCures = 0
+  let consecutive: string | null = null
+  if (recordedCure && cov.equityCureAllowed && application) {
+    const earlier = [...new Set(cures.filter((c) => c.covenantId === cov.id && c.kind === "equity_cure" && c.testDate < testDate).map((c) => c.testDate))].sort()
+    const applied = new Set(earlier.filter((d) => runTestMemo(cov, d, periods, cures, opts, memo).cureApplied?.kind === "equity_cure"))
+    priorCures = applied.size
+    if (cov.noConsecutiveCures) {
+      const schedule = testDates(cov, testDate)
+      const prev = schedule[schedule.length - 1] === testDate ? schedule[schedule.length - 2] : schedule[schedule.length - 1]
+      if (prev && applied.has(prev)) consecutive = prev
+    }
+  }
+  const overLimit = !!recordedCure && cov.equityCureAllowed && !!application && priorCures >= cov.maxCures
+  const equityCure = cov.equityCureAllowed && !overLimit && !consecutive ? recordedCure : undefined
   const threshold = reset?.resetThreshold ?? thresholdAt(cov, testDate)
   const buffer = (cov.watchBufferPct ?? opts.defaultWatchBufferPct) / 100
 
@@ -171,7 +193,8 @@ export function runTest(
     operator: def.operator,
   }
 
-  const raw = computeMetric(def, { periods, testDate, threshold, cure: null, definition: cov.ebitdaDefinition, deemedEbitda })
+  const annualiseFrom = cov.annualiseFrom ?? null
+  const raw = computeMetric(def, { periods, testDate, threshold, cure: null, definition: cov.ebitdaDefinition, deemedEbitda, annualiseFrom })
   const isFuture = testDate > opts.today
   const notes = [...raw.notes]
   for (const c of carried) {
@@ -208,21 +231,31 @@ export function runTest(
   let cureApplied: TestResult["cureApplied"] = null
 
   if (!outcome.ok && equityCure && application && equityCure.amount) {
-    const cured = computeMetric(def, { periods, testDate, threshold, cure: { target: application, amount: equityCure.amount }, definition: cov.ebitdaDefinition, deemedEbitda })
+    const cured = computeMetric(def, { periods, testDate, threshold, cure: { target: application, amount: equityCure.amount }, definition: cov.ebitdaDefinition, deemedEbitda, annualiseFrom })
     const cOutcome = evaluate(cured)
     const treatment: CureTreatment = application
     cureApplied = { kind: "equity_cure", amount: equityCure.amount, reference: equityCure.reference, treatment }
+    // An applied cure is part of the calculation even when it is not enough,
+    // so the result shows the ratio after it (COV-02: a cash cure of 20 on net
+    // debt 450 and EBITDA 100 gives 4.30x, still a breach).
+    result = cured
     if (cOutcome.ok) {
-      result = cured
       outcome = cOutcome
       notes.push(`Equity cure of ${equityCure.amount.toLocaleString("en-US")} applied ${CURE_TREATMENT_LABEL[treatment]}${equityCure.reference ? ` (${equityCure.reference})` : ""}.`)
     } else {
       notes.push(`The recorded equity cure, applied ${CURE_TREATMENT_LABEL[treatment]} as the agreement provides, is not enough to restore compliance.`)
     }
+  } else if (recordedCure && !application) {
+    // COV-10: never ignore a recorded cure without saying so.
+    notes.push(`An equity cure is recorded, but ${def.name.toLowerCase()} can't be cured by an equity contribution under the standard calculation, so it was not applied. If the agreement allows it, record a waiver or a threshold reset instead.`)
   } else if (!outcome.ok && !cov.equityCureAllowed && recordedCure) {
     notes.push("An equity cure is recorded, but this covenant doesn't allow cures, so it was not applied.")
+  } else if (!outcome.ok && consecutive) {
+    notes.push(`An equity cure is recorded, but the agreement doesn't allow cures at consecutive test dates and a cure was applied at the ${readableDate(consecutive)} test, so it was not applied.`)
   } else if (!outcome.ok && overLimit) {
     notes.push(`An equity cure is recorded, but the ${cov.maxCures} permitted cure${cov.maxCures === 1 ? " was" : "s were"} already used on earlier tests, so it was not applied.`)
+  } else if (outcome.ok && recordedCure && cov.equityCureAllowed) {
+    notes.push("An equity cure is recorded for this test date, but the covenant was met without it, so it was not applied and doesn't count towards the cure limit.")
   }
 
   if (outcome.reason) notes.unshift(outcome.reason)
@@ -250,6 +283,7 @@ export function runTest(
     periodIds: result.periodIds,
     cureApplied: status === "cured" ? cureApplied : null,
     carriedCures: carried,
+    ...(status === "waived" ? { waiverReference: waiver?.reference ?? null } : {}),
   }
 }
 

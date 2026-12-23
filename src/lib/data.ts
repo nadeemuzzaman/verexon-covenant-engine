@@ -69,7 +69,25 @@ export type Certificate = {
   lenderNote: string | null
 }
 export type CertificateSnapshot = {
-  facility: { name: string; lender: string | null; borrower: string; commitment: number | null; outstanding: number | null }
+  facility: {
+    name: string
+    lender: string | null
+    borrower: string
+    commitment: number | null
+    /** The facility's balance when the certificate was prepared. */
+    outstanding: number | null
+    /**
+     * The amount outstanding as at the test date, as the preparer stated it
+     * (COV-12). Missing on certificates prepared before this was recorded.
+     */
+    outstandingAtTestDate?: number | null
+  }
+  /**
+   * Any Default continuing at the date of the certificate, other than a
+   * financial covenant not met, as the preparer described it (COV-12). Null:
+   * none was disclosed. Missing on certificates prepared before this existed.
+   */
+  defaultDisclosure?: string | null
   testDate: string
   results: (TestResult & { metric: MetricKey; label: string; clauseReference: string | null; definition: string | null })[]
   periods: { id: string; periodEnd: string; periodMonths: number; isProjection: boolean; source: string; values: Partial<Record<FinancialField, number | null>>; adjustments?: Adjustment[] }[]
@@ -132,6 +150,10 @@ export function toCovenant(r: Row): Covenant {
     equityCureAllowed: Boolean(r.equity_cure_allowed),
     maxCures: Number(r.max_cures ?? 0),
     cureType: r.cure_type === "debt" ? "debt" : "ebitda",
+    // Present only when set, so certificates prepared before these settings
+    // existed keep the same inputs fingerprint (COV-10, COV-27).
+    ...(r.no_consecutive_cures === true ? { noConsecutiveCures: true } : {}),
+    ...(typeof r.annualise_from === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.annualise_from) ? { annualiseFrom: r.annualise_from.slice(0, 10) } : {}),
     definition: s(r.definition),
     clauseReference: s(r.clause_reference),
     active: r.active !== false,
@@ -195,7 +217,12 @@ export function toDefinition(r: Row): EbitdaDefinition {
   for (const c of ADJUSTMENT_CATEGORIES) {
     const x = raw[c]
     if (!x) continue
-    rules[c] = { allowed: x.allowed !== false, capPct: n(x.cap_pct ?? x.capPct), capAmount: n(x.cap_amount ?? x.capAmount) }
+    rules[c] = {
+      allowed: x.allowed !== false,
+      capPct: n(x.cap_pct ?? x.capPct),
+      capAmount: n(x.cap_amount ?? x.capAmount),
+      ...((x.in_overall_cap ?? x.countsTowardOverallCap) === false ? { countsTowardOverallCap: false } : {}),
+    }
   }
   return {
     id: String(r.id),
@@ -218,6 +245,7 @@ export function toAdjustment(r: Row): Adjustment {
     amount: Number(r.amount),
     description: String(r.description ?? ""),
     evidence: s(r.evidence),
+    ...(r.basis === "test_date" ? { basis: "test_date" as const } : {}),
   }
 }
 

@@ -60,9 +60,10 @@ export type LtmResult = {
 
 /**
  * Picks non-overlapping periods that exactly cover the twelve months ending at
- * testDate, preferring the longest period that fits at each step, then sums
- * the field. A blank value in any chosen period makes the total unavailable
- * (missing is never treated as zero).
+ * testDate. Actual figures win over projections for the same months (COV-29):
+ * a projection is used only for months no actual period can cover. Among
+ * periods of the same kind the longest that fits is preferred. A blank value in
+ * any chosen period makes the total unavailable (missing is never treated as zero).
  */
 export function selectLtmPeriods(periods: FinancialPeriod[], testDate: string): { chosen: FinancialPeriod[]; gapAt: string | null } {
   const byEnd = new Map<number, FinancialPeriod[]>()
@@ -72,14 +73,34 @@ export function selectLtmPeriods(periods: FinancialPeriod[], testDate: string): 
     list.push(p)
     byEnd.set(k, list)
   }
-  for (const list of byEnd.values()) list.sort((a, b) => b.periodMonths - a.periodMonths)
+  for (const list of byEnd.values()) list.sort((a, b) => Number(a.isProjection) - Number(b.isProjection) || b.periodMonths - a.periodMonths)
 
+  // Depth-first search in preference order: the first full cover found uses
+  // the fewest projected months the data allows. Inputs are a handful of
+  // periods, so the search is small.
+  let best: { chosen: FinancialPeriod[]; projectedMonths: number } | null = null
+  const walk = (cursor: number, remaining: number, chosen: FinancialPeriod[], projectedMonths: number) => {
+    if (best && projectedMonths >= best.projectedMonths) return
+    if (remaining === 0) {
+      best = { chosen: [...chosen], projectedMonths }
+      return
+    }
+    for (const p of (byEnd.get(cursor) ?? []).filter((x) => x.periodMonths <= remaining)) {
+      chosen.push(p)
+      walk(cursor - p.periodMonths, remaining - p.periodMonths, chosen, projectedMonths + (p.isProjection ? p.periodMonths : 0))
+      chosen.pop()
+      if (best && (best as { projectedMonths: number }).projectedMonths === 0) return
+    }
+  }
+  walk(monthIndex(testDate), 12, [], 0)
+  if (best) return { chosen: (best as { chosen: FinancialPeriod[] }).chosen, gapAt: null }
+
+  // No full cover: report the first gap on the preferred path.
   let cursor = monthIndex(testDate)
   let remaining = 12
   const chosen: FinancialPeriod[] = []
   while (remaining > 0) {
-    const candidates = (byEnd.get(cursor) ?? []).filter((p) => p.periodMonths <= remaining)
-    const pick = candidates[0]
+    const pick = (byEnd.get(cursor) ?? []).find((p) => p.periodMonths <= remaining)
     if (!pick) return { chosen, gapAt: monthEndFromIndex(cursor) }
     chosen.push(pick)
     remaining -= pick.periodMonths
@@ -113,7 +134,8 @@ export function ltm(periods: FinancialPeriod[], testDate: string, field: FlowFie
 /** Balance at the test date: from any period that ends on that month. */
 export function pointBalance(periods: FinancialPeriod[], testDate: string, field: BalanceField): { value: number | null; period: FinancialPeriod | null; missing: string | null } {
   const idx = monthIndex(testDate)
-  const at = periods.filter((p) => monthIndex(p.periodEnd) === idx).sort((a, b) => a.periodMonths - b.periodMonths)
+  // Actual balances win over projected ones at the same date (COV-29).
+  const at = periods.filter((p) => monthIndex(p.periodEnd) === idx).sort((a, b) => Number(a.isProjection) - Number(b.isProjection) || a.periodMonths - b.periodMonths)
   if (at.length === 0) return { value: null, period: null, missing: `No balance sheet at ${readableDate(testDate)}.` }
   // Prefer a period whose value is filled.
   const withValue = at.find((p) => p.values[field] !== null && p.values[field] !== undefined && Number.isFinite(p.values[field] as number))

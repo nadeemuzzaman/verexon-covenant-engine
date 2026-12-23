@@ -1,0 +1,14 @@
+{
+  "tolerance": 1e-9,
+  "netLeverage": {
+    "2025-12-31": { "value": 3.75, "status": ["cured"] },
+    "2026-03-31": { "value": 3.75, "status": ["pass", "watch", "cured"], "why": "cured quarter Q4-2025 still inside LTM Apr-25..Mar-26" },
+    "2026-06-30": { "value": 3.75, "status": ["pass", "watch", "cured"] },
+    "2026-09-30": { "value": 3.75, "status": ["pass", "watch", "cured"] },
+    "2026-12-31": { "value": 4.5, "status": ["breach"], "why": "cured quarter has left the LTM window" }
+  },
+  "interestCover": {
+    "2025-12-31": { "value": 2.75, "status": ["cured"] },
+    "2026-03-31": { "value": 2.75, "status": ["pass", "watch", "cured"] }
+  }
+}

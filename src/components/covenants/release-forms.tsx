@@ -18,7 +18,7 @@ import {
   saveDefinitionAction,
   submitCertificateAction,
 } from "@/app/(dashboard)/release-actions"
-import { ADJUSTMENT_HINT, ADJUSTMENT_LABEL } from "@/lib/covenants/ebitda"
+import { ADJUSTMENT_HINT, ADJUSTMENT_LABEL, OUTSIDE_OVERALL_CAP_BY_DEFAULT, TEST_DATE_CATEGORIES } from "@/lib/covenants/ebitda"
 import { ADJUSTMENT_CATEGORIES, type EbitdaDefinition } from "@/lib/covenants/types"
 import { ActionButton } from "./action-button"
 import { Field, FormResult, selectCls, textareaCls } from "./form-result"
@@ -77,6 +77,7 @@ export function DefinitionForm({ facilityId, definition }: { facilityId: string;
               <th className="px-3 py-2 text-left font-medium">Treatment</th>
               <th className="px-3 py-2 text-left font-medium">Cap (%)</th>
               <th className="px-3 py-2 text-left font-medium">Cap ($)</th>
+              <th className="px-3 py-2 text-left font-medium">Inside overall cap</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -100,13 +101,24 @@ export function DefinitionForm({ facilityId, definition }: { facilityId: string;
                   <td className="px-3 py-2">
                     <Input name={`cap_amount_${c}`} aria-label={`${ADJUSTMENT_LABEL[c]} cap in dollars`} inputMode="decimal" defaultValue={r?.capAmount ?? ""} className="w-36" />
                   </td>
+                  <td className="px-3 py-2">
+                    <select
+                      name={`in_cap_${c}`}
+                      aria-label={`${ADJUSTMENT_LABEL[c]} inside the overall cap`}
+                      className={selectCls}
+                      defaultValue={(r ? r.countsTowardOverallCap !== false : !(definition === undefined && OUTSIDE_OVERALL_CAP_BY_DEFAULT.has(c))) ? "on" : "off"}
+                    >
+                      <option value="on">Yes</option>
+                      <option value="off">No, uncapped</option>
+                    </select>
+                  </td>
                 </tr>
               )
             })}
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">Category percentage caps are measured against reported EBITDA. Deductions, such as one-off gains, always count in full.</p>
+      <p className="text-xs text-muted-foreground">Category percentage caps are measured against reported EBITDA. The overall cap applies only to the kinds marked inside it; many agreements leave acquired EBITDA and non-cash items outside. Deductions, such as one-off gains, always count in full.</p>
       <Field label="Agreement wording" htmlFor={`d-text-${p}`} hint="Copy the definition from the agreement. Shown on the certificate.">
         <textarea id={`d-text-${p}`} name="definition_text" rows={3} maxLength={4000} className={textareaCls} defaultValue={definition?.text ?? ""} />
       </Field>
@@ -136,12 +148,23 @@ export function AdjustmentForm({ financialId }: { financialId: string }) {
   const [state, action, pending] = useActionState(saveAdjustmentAction, undefined)
   const [formRef, onSubmit] = useFormSubmit(action, state)
   const [category, setCategory] = useState<(typeof ADJUSTMENT_CATEGORIES)[number]>("restructuring")
+  const [basis, setBasis] = useState<"period" | "test_date">("period")
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-3">
       <input type="hidden" name="financial_id" value={financialId} />
       <div className="grid gap-3 md:grid-cols-[220px_160px_1fr]">
         <Field label="Kind" htmlFor={`a-cat-${financialId}`} hint={ADJUSTMENT_HINT[category]}>
-          <select id={`a-cat-${financialId}`} name="category" className={selectCls} value={category} onChange={(e) => setCategory(e.target.value as typeof category)}>
+          <select
+            id={`a-cat-${financialId}`}
+            name="category"
+            className={selectCls}
+            value={category}
+            onChange={(e) => {
+              const c = e.target.value as typeof category
+              setCategory(c)
+              setBasis(TEST_DATE_CATEGORIES.has(c) ? "test_date" : "period")
+            }}
+          >
             {ADJUSTMENT_CATEGORIES.map((c) => (
               <option key={c} value={c}>{ADJUSTMENT_LABEL[c]}</option>
             ))}
@@ -154,9 +177,21 @@ export function AdjustmentForm({ financialId }: { financialId: string }) {
           <Input id={`a-desc-${financialId}`} name="description" maxLength={300} required placeholder="e.g. Closure of the Leeds site" />
         </Field>
       </div>
-      <Field label="Evidence" htmlFor={`a-ev-${financialId}`} hint="Optional: board minute, invoice or ledger reference.">
-        <Input id={`a-ev-${financialId}`} name="evidence" maxLength={300} />
-      </Field>
+      <div className="grid gap-3 md:grid-cols-[1fr_1fr]">
+        <Field
+          label="Counts as"
+          htmlFor={`a-basis-${financialId}`}
+          hint={basis === "test_date" ? "Counts only at the test on this period's end date, never added to claims made at earlier tests. Enter the figure for the twelve months to this date, net of anything already realised." : "Added into every twelve-month test that includes this period."}
+        >
+          <select id={`a-basis-${financialId}`} name="basis" className={selectCls} value={basis} onChange={(e) => setBasis(e.target.value as typeof basis)}>
+            <option value="period">This period&apos;s own flow</option>
+            <option value="test_date">One figure as at this period end (run-rate)</option>
+          </select>
+        </Field>
+        <Field label="Evidence" htmlFor={`a-ev-${financialId}`} hint="Optional: board minute, invoice or ledger reference.">
+          <Input id={`a-ev-${financialId}`} name="evidence" maxLength={300} />
+        </Field>
+      </div>
       <Submit pending={pending} label="Add adjustment" />
       <FormResult state={state} />
     </form>

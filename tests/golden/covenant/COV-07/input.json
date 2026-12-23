@@ -1,0 +1,1 @@
+{ "role": "anon (public anon key) and authenticated", "victimKey": "sha256('verexon-cov:sign_in_account:victim@borrower.test') - the prefix is public in the repo", "calls": ["8 x cov_rate_hit('sign_in_account', key, 8, 900)", "cov_rate_blocked('sign_in_account', key, 8, 900)", "cov_rate_hit('email_account', key, 1000, 60)"] }

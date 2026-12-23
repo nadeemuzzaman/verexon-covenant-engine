@@ -371,7 +371,10 @@ export function parseInputSheet(rows: Cell[][]): ParseResult {
         continue
       }
       if (footnote) footnotes.push(`${colName(col.idx)}${r + 1}`)
-      ;(values.get(col.idx) as Partial<Record<FinancialField, number | null>>)[field] = value === null ? null : value * factor
+      // Scaled figures are kept to the cent (COV-11): 2.015 x 1,000,000 is
+      // 2015000.0000000002 in binary floating point, which could otherwise
+      // move a ratio past a threshold it exactly meets.
+      ;(values.get(col.idx) as Partial<Record<FinancialField, number | null>>)[field] = value === null ? null : factor === 1 ? value : Math.round(value * factor * 100) / 100
     }
   }
 

@@ -1,0 +1,7 @@
+{
+  "toleranceDebt": 1,
+  "toleranceRatio": 0.01,
+  "debtByQuarter": { "2027-03-31": 1025.0, "2027-06-30": 1050.63, "2027-09-30": 1076.89, "2027-12-31": 1103.81 },
+  "netLeverage_2027_12_31": 10.038,
+  "why": "Debt accretes at 10%/4 a quarter: 1000 x 1.025^4 = 1103.81. Cash builds 25 a quarter (all interest is PIK, none paid in cash) to 100. Net debt 1003.81 / LTM EBITDA 100 = 10.04x. Main keeps debt at 1000: 900 / 100 = 9.00x."
+}

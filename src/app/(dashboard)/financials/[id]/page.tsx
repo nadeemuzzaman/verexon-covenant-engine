@@ -50,7 +50,7 @@ export default async function EditPeriodPage({ params }: { params: Promise<{ id:
                 <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                   <span>
                     <span className="font-medium tabular-nums">{money.fmtCurrency(a.amount)}</span>
-                    <span className="text-muted-foreground"> · {ADJUSTMENT_LABEL[a.category]} · </span>
+                    <span className="text-muted-foreground"> · {ADJUSTMENT_LABEL[a.category]}{a.basis === "test_date" ? " (as at this period end)" : ""} · </span>
                     {a.description}
                     {a.evidence && <span className="text-muted-foreground"> ({a.evidence})</span>}
                   </span>

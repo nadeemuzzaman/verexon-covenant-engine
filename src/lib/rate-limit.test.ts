@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
+import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }))
 import { LIMITS, rateKey } from "./rate-limit"
@@ -19,5 +22,28 @@ describe("rate limit keys and limits", () => {
       expect(window).toBeGreaterThanOrEqual(60)
       expect(window).toBeLessThanOrEqual(86400)
     }
+  })
+})
+
+// COV-07: rate-limit keys can't be computed from public information once the
+// server secret is set, and the app's limits match the database's.
+const publicHash = (bucket: string, v: string) => createHash("sha256").update(`verexon-cov:${bucket}:${v}`, "utf8").digest("hex")
+
+describe("rate-limit keys (COV-07)", () => {
+  it("with the server secret, the key is not the public SHA-256 of the email", () => {
+    const k = rateKey("sign_in_account", "Victim@Borrower.test", "s".repeat(40))
+    expect(k).toMatch(/^[0-9a-f]{64}$/)
+    expect(k).not.toBe(publicHash("sign_in_account", "victim@borrower.test"))
+    expect(rateKey("sign_in_account", " victim@borrower.test ", "s".repeat(40))).toBe(k)
+    expect(rateKey("sign_in_account", "victim@borrower.test", "t".repeat(40))).not.toBe(k)
+  })
+  it("without a secret it keeps the earlier key, so nothing breaks before the secret is set", () => {
+    expect(rateKey("sign_in_account", "victim@borrower.test", null)).toBe(publicHash("sign_in_account", "victim@borrower.test"))
+  })
+  it("the app's limits match cov_private.rate_limits in cov_0019", () => {
+    const sql = readFileSync(path.join(process.cwd(), "supabase/migrations/cov_0019_covenant_terms_and_rate_limits.sql"), "utf8")
+    const rows = [...sql.matchAll(/\('([a-z_]+)', (\d+), (\d+), (true|false)\)/g)].map((m) => [m[1], Number(m[2]), Number(m[3])] as const)
+    expect(rows.length).toBe(Object.keys(LIMITS).length)
+    for (const [bucket, limit, window] of rows) expect(LIMITS[bucket as keyof typeof LIMITS], bucket).toEqual({ limit, window })
   })
 })

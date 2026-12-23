@@ -1,0 +1,21 @@
+{
+  "facility": { "name": "Senior Term Loan", "lender": "Agent Bank", "currency": "USD", "note": "Quarterly net leverage, max 4.00x, EBITDA cure allowed, max 2 cures" },
+  "today": "2027-02-15",
+  "covenant": { "metric": "net_leverage", "operator": "max", "threshold": 4, "frequency": "quarterly", "firstTestDate": "2025-03-31", "equityCureAllowed": true, "maxCures": 2, "watchBufferPct": 10 },
+  "periods": [
+    { "end": "2025-03-31", "values": { "ebitda": 25, "total_debt": 450, "cash": 0, "interest_expense": 10 } },
+    { "end": "2025-06-30", "values": { "ebitda": 25, "total_debt": 450, "cash": 0, "interest_expense": 10 } },
+    { "end": "2025-09-30", "values": { "ebitda": 25, "total_debt": 450, "cash": 0, "interest_expense": 10 } },
+    { "end": "2025-12-31", "values": { "ebitda": 25, "total_debt": 450, "cash": 0, "interest_expense": 10 } },
+    { "end": "2026-03-31", "values": { "ebitda": 25, "total_debt": 450, "cash": 0, "interest_expense": 10 } },
+    { "end": "2026-06-30", "values": { "ebitda": 25, "total_debt": 450, "cash": 0, "interest_expense": 10 } },
+    { "end": "2026-09-30", "values": { "ebitda": 25, "total_debt": 450, "cash": 0, "interest_expense": 10 } },
+    { "end": "2026-12-31", "values": { "ebitda": 25, "total_debt": 450, "cash": 0, "interest_expense": 10 } }
+  ],
+  "cures": [ { "testDate": "2025-12-31", "kind": "equity_cure", "amount": 20, "resetThreshold": null, "reference": "Cure notice 15 Feb 2026", "note": null } ],
+  "icrVariant": {
+    "covenant": { "metric": "interest_cover", "operator": "min", "threshold": 2.5 },
+    "ebitdaPerQuarter": 20, "interestPerQuarter": 10,
+    "cures": [ { "testDate": "2025-12-31", "kind": "equity_cure", "amount": 30, "resetThreshold": null, "reference": null, "note": null } ]
+  }
+}

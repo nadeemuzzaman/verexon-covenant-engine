@@ -11,7 +11,7 @@ import type { ActionResult } from "@/lib/actions-util"
 import { Field, FormResult, selectCls } from "./form-result"
 import { fmtDate } from "@/lib/covenants/format"
 
-export function PrepareCertificateForm({ facilities, preselect }: { facilities: { id: string; name: string; dates: string[] }[]; preselect?: string }) {
+export function PrepareCertificateForm({ facilities, preselect }: { facilities: { id: string; name: string; dates: string[]; outstanding?: number | null }[]; preselect?: string }) {
   const [state, action, pending] = useActionState(prepareCertificateAction, undefined)
   const [formRef, onSubmit] = useFormSubmit(action, state)
   const [facility, setFacility] = useState(preselect && facilities.some((f) => f.id === preselect) ? preselect : facilities[0]?.id)
@@ -38,6 +38,23 @@ export function PrepareCertificateForm({ facilities, preselect }: { facilities: 
           {pending && <Loader2Icon className="size-4 animate-spin" />}
           Prepare certificate
         </Button>
+      </div>
+      <div className="grid gap-3 md:grid-cols-[200px_1fr]">
+        <Field label="Outstanding at the test date ($)" htmlFor="cert-outstanding" hint="Stated on the certificate. Blank states today's balance and says so.">
+          <Input
+            id="cert-outstanding"
+            name="outstanding_at_test_date"
+            inputMode="decimal"
+            key={`o-${facility}`}
+            placeholder={(() => {
+              const o = facilities.find((f) => f.id === facility)?.outstanding
+              return o === null || o === undefined ? "" : `Today ${o.toLocaleString("en-US")}`
+            })()}
+          />
+        </Field>
+        <Field label="Any other Default continuing (optional)" htmlFor="cert-default" hint="Leave blank to confirm that no Default is continuing, apart from any covenant not met. Otherwise describe it and the steps being taken.">
+          <Input id="cert-default" name="default_disclosure" maxLength={2000} />
+        </Field>
       </div>
       <FormResult state={state} />
     </form>

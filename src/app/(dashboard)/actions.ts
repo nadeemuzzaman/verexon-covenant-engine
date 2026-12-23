@@ -10,7 +10,7 @@ import { fieldLabel, readableDate, toMonthEnd } from "@/lib/covenants/periods"
 import { FINANCIAL_FIELDS, type DataIssue, type FinancialField, type FinancialPeriod, type MetricKey } from "@/lib/covenants/types"
 import { NO_SESSION, amount, date, dbMessage, longText, session, text, type ActionResult } from "@/lib/actions-util"
 import { toPeriod, todayIso } from "@/lib/data"
-import { buildCertificate } from "@/lib/certificates"
+import { buildCertificate, statementOf } from "@/lib/certificates"
 import { canManage } from "@/lib/workspace"
 import type { CovDb } from "@/lib/supabase/auth"
 import { buildSample } from "@/lib/sample"
@@ -199,6 +199,13 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
   const cureTypeRaw = String(fd.get("cure_type") ?? "ebitda")
   if (!["ebitda", "debt"].includes(cureTypeRaw)) return { ok: false, message: "Choose how the agreement applies an equity cure." }
   const cureType = equityCure && (metric === "net_leverage" || metric === "total_leverage") ? cureTypeRaw : "ebitda"
+  // COV-10: the agreement bars cures at consecutive test dates.
+  const noConsecutive = equityCure && fd.get("no_consecutive_cures") === "on"
+  // COV-27: closing date for annualised finance charges (only for covenants that use them).
+  const usesFinance = metric === "interest_cover" || metric === "dscr" || metric === "fccr"
+  const annualiseRaw = String(fd.get("annualise_from") ?? "").trim()
+  const annualiseFrom = usesFinance && annualiseRaw ? date(fd, "annualise_from") : null
+  if (usesFinance && annualiseRaw && !annualiseFrom) return { ok: false, message: "Enter the closing date as a date, or leave it blank." }
 
   const row = {
     facility_id: facilityId,
@@ -213,6 +220,8 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
     equity_cure_allowed: equityCure,
     max_cures: equityCure ? maxCures : 0,
     cure_type: cureType,
+    no_consecutive_cures: noConsecutive,
+    annualise_from: annualiseFrom,
     definition: longText(fd, "definition", 4000),
     clause_reference: text(fd, "clause_reference", 120),
     active: fd.get("active") !== "off",
@@ -642,7 +651,11 @@ export async function prepareCertificateAction(_prev: ActionResult | undefined, 
   const facilityId = text(fd, "facility_id", 40)
   const testDate = date(fd, "test_date")
   if (!facilityId || !testDate) return { ok: false, message: "Choose the facility and the test date." }
-  const built = await buildCertificate(facilityId, testDate)
+  // What the certificate states beyond the calculations (COV-12).
+  const atTestDate = amount(fd, "outstanding_at_test_date")
+  if (atTestDate.error || (atTestDate.value !== null && atTestDate.value < 0)) return { ok: false, message: "Enter the amount outstanding at the test date as a positive number, or leave it blank." }
+  const statement = { outstandingAtTestDate: atTestDate.value, defaultDisclosure: longText(fd, "default_disclosure", 2000) }
+  const built = await buildCertificate(facilityId, testDate, undefined, statement)
   if (!built) return { ok: false, message: "That facility wasn't found." }
   if (built.snapshot.results.length === 0) return { ok: false, message: "This facility has no active covenants to certify." }
   if (!built.allAvailable) return { ok: false, message: "Some covenants can't be calculated for that date yet. Add the missing financial inputs first.", details: built.snapshot.results.filter((r) => r.status === "not_available" || r.status === "upcoming").map((r) => `${r.label}: ${r.notes[0] ?? "inputs missing"}`) }
@@ -663,14 +676,14 @@ export async function prepareCertificateAction(_prev: ActionResult | undefined, 
 export async function transitionCertificateAction(id: string, to: "reviewed" | "approved" | "withdrawn", note: string): Promise<ActionResult> {
   const s = await session()
   if (!s) return NO_SESSION
-  const { data: cert } = await s.db.from("cov_certificates").select("facility_id, test_date").eq("id", id).maybeSingle()
+  const { data: cert } = await s.db.from("cov_certificates").select("facility_id, test_date, snapshot").eq("id", id).maybeSingle()
   if (!cert) return { ok: false, message: "That certificate wasn't found." }
   let hash: string | null = null
   let snapshot: unknown = null
   if (to === "approved" || to === "reviewed") {
     // The database checks this fingerprint at review and at approval, so a
     // certificate is never signed off on figures that changed after it was prepared.
-    const built = await buildCertificate(String(cert.facility_id), String(cert.test_date))
+    const built = await buildCertificate(String(cert.facility_id), String(cert.test_date), undefined, statementOf(cert.snapshot))
     if (!built) return { ok: false, message: "The facility behind this certificate no longer exists." }
     if (to === "approved" && built.data.ctx.app.requireInputReview && built.snapshot.openIssues > 0) {
       return { ok: false, message: `${built.snapshot.openIssues} input period${built.snapshot.openIssues === 1 ? " has" : "s have"} points nobody has reviewed. Review them on the Financial inputs page first.` }

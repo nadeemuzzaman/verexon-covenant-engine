@@ -1,0 +1,16 @@
+{
+  "today": "2026-12-23",
+  "facility": { "name": "Acquisition Facility", "closingDate": "2025-01-01", "note": "LBO closed 1 Jan 2025; new senior debt 400 at 10% (10 interest a quarter). Pre-closing the target had 40 of debt (1 interest a quarter)." },
+  "proposedField": "Covenant.annualiseFrom: ISO date (closing date). For tests whose LTM window starts before it, finance charges (and for DSCR, scheduled debt service) are those since the date, annualised (x 12 / months elapsed). Name is the audit's proposal.",
+  "covenantICR": { "metric": "interest_cover", "operator": "min", "threshold": 3.0, "firstTestDate": "2025-03-31", "equityCureAllowed": false, "maxCures": 0, "annualiseFrom": "2025-01-01" },
+  "covenantDSCR": { "metric": "dscr", "operator": "min", "threshold": 1.2, "firstTestDate": "2025-03-31", "equityCureAllowed": false, "maxCures": 0, "annualiseFrom": "2025-01-01" },
+  "periods": [
+    { "end": "2024-06-30", "values": { "ebitda": 25, "interest_expense": 1, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2024-09-30", "values": { "ebitda": 25, "interest_expense": 1, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2024-12-31", "values": { "ebitda": 25, "interest_expense": 1, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2025-03-31", "values": { "ebitda": 25, "interest_expense": 10, "scheduled_principal": 10, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2025-06-30", "values": { "ebitda": 25, "interest_expense": 10, "scheduled_principal": 10, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2025-09-30", "values": { "ebitda": 25, "interest_expense": 10, "scheduled_principal": 10, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2025-12-31", "values": { "ebitda": 25, "interest_expense": 10, "scheduled_principal": 10, "taxes_paid": 0, "capex": 0 } }
+  ]
+}

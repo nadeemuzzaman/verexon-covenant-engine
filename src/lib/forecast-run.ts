@@ -32,7 +32,7 @@ export async function runForecast(borrowerId: string, scenario: string, saved?: 
   const data = await getWorkspaceData()
   if (!data) return { error: "Your session has ended. Sign in again." }
   const actual = data.periods.filter((p) => p.borrowerId === borrowerId && !p.isProjection)
-  const base = baseline(actual)
+  const base = baseline(actual, data.facilities.filter((f) => f.borrowerId === borrowerId))
   if ("error" in base) return base
   let drivers: Drivers
   let scenarioName: string

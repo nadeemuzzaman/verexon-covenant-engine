@@ -1,0 +1,27 @@
+{
+  "today": "2026-12-23",
+  "proposedField": "CategoryRule.countsTowardOverallCap: boolean (default true). Pro forma acquisitions and non-cash items are set false, as most agreements draft the aggregate cap over cost savings, synergies, restructuring and one-offs only.",
+  "caseA": {
+    "definition": { "capPct": 15, "capBasis": "reported", "categoryRules": { "pro_forma_acquisitions": { "allowed": true, "capPct": null, "capAmount": null, "countsTowardOverallCap": false }, "non_cash_items": { "allowed": true, "capPct": null, "capAmount": null, "countsTowardOverallCap": false } } },
+    "periods": [
+      { "end": "2025-03-31", "values": { "ebitda": 25 } },
+      { "end": "2025-06-30", "values": { "ebitda": 25 } },
+      { "end": "2025-09-30", "values": { "ebitda": 25 } },
+      { "end": "2025-12-31", "values": { "ebitda": 25 }, "adjustments": [
+        { "category": "pro_forma_acquisitions", "amount": 40, "description": "Target EBITDA Jan-Sep 2025 (pre-completion)", "evidence": "SPA, target management accounts" },
+        { "category": "run_rate_synergies", "amount": 10, "description": "Procurement savings", "evidence": "Board paper" } ] }
+    ]
+  },
+  "caseB": {
+    "definition": { "capPct": 25, "capBasis": "reported", "categoryRules": { "pro_forma_acquisitions": { "allowed": true, "capPct": null, "capAmount": null, "countsTowardOverallCap": false } } },
+    "periods": [
+      { "end": "2025-03-31", "values": { "ebitda": 25 } },
+      { "end": "2025-06-30", "values": { "ebitda": 25 } },
+      { "end": "2025-09-30", "values": { "ebitda": 25 } },
+      { "end": "2025-12-31", "values": { "ebitda": 25 }, "adjustments": [
+        { "category": "run_rate_synergies", "amount": 15, "description": "Synergies", "evidence": null },
+        { "category": "restructuring", "amount": 15, "description": "Site closure", "evidence": null },
+        { "category": "pro_forma_acquisitions", "amount": 40, "description": "Target pre-completion EBITDA", "evidence": null } ] }
+    ]
+  }
+}

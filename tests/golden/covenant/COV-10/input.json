@@ -1,0 +1,190 @@
+{
+  "today": "2027-02-15",
+  "proposedFields": "Covenant.noConsecutiveCures: boolean (proposed name). Cure counting must count only cures that were applied.",
+  "caseA_unusedCure": {
+    "covenant": {
+      "metric": "net_leverage",
+      "threshold": 4,
+      "firstTestDate": "2025-03-31",
+      "equityCureAllowed": true,
+      "maxCures": 1
+    },
+    "periods": [
+      {
+        "end": "2025-03-31",
+        "values": {
+          "ebitda": 25,
+          "total_debt": 450,
+          "cash": 0
+        }
+      },
+      {
+        "end": "2025-06-30",
+        "values": {
+          "ebitda": 25,
+          "total_debt": 450,
+          "cash": 0
+        }
+      },
+      {
+        "end": "2025-09-30",
+        "values": {
+          "ebitda": 25,
+          "total_debt": 450,
+          "cash": 0
+        }
+      },
+      {
+        "end": "2025-12-31",
+        "values": {
+          "ebitda": 25,
+          "total_debt": 300,
+          "cash": 0
+        }
+      },
+      {
+        "end": "2026-03-31",
+        "values": {
+          "ebitda": 25,
+          "total_debt": 450,
+          "cash": 0
+        }
+      }
+    ],
+    "cures": [
+      {
+        "testDate": "2025-12-31",
+        "kind": "equity_cure",
+        "amount": 20,
+        "resetThreshold": null,
+        "reference": "recorded in error, not needed",
+        "note": null
+      },
+      {
+        "testDate": "2026-03-31",
+        "kind": "equity_cure",
+        "amount": 20,
+        "resetThreshold": null,
+        "reference": "genuine cure",
+        "note": null
+      }
+    ]
+  },
+  "caseB_consecutive": {
+    "covenant": {
+      "metric": "net_leverage",
+      "threshold": 4,
+      "firstTestDate": "2025-03-31",
+      "equityCureAllowed": true,
+      "maxCures": 4,
+      "noConsecutiveCures": true
+    },
+    "cures": [
+      {
+        "testDate": "2025-09-30",
+        "kind": "equity_cure",
+        "amount": 20,
+        "resetThreshold": null,
+        "reference": "cure 1",
+        "note": null
+      },
+      {
+        "testDate": "2025-12-31",
+        "kind": "equity_cure",
+        "amount": 20,
+        "resetThreshold": null,
+        "reference": "cure 2 (consecutive)",
+        "note": null
+      }
+    ],
+    "periods": [
+      {
+        "end": "2024-12-31",
+        "values": {
+          "ebitda": 25,
+          "total_debt": 450,
+          "cash": 0
+        }
+      },
+      {
+        "end": "2025-03-31",
+        "values": {
+          "ebitda": 25,
+          "total_debt": 450,
+          "cash": 0
+        }
+      },
+      {
+        "end": "2025-06-30",
+        "values": {
+          "ebitda": 25,
+          "total_debt": 450,
+          "cash": 0
+        }
+      },
+      {
+        "end": "2025-09-30",
+        "values": {
+          "ebitda": 25,
+          "total_debt": 450,
+          "cash": 0
+        }
+      },
+      {
+        "end": "2025-12-31",
+        "values": {
+          "ebitda": 5,
+          "total_debt": 450,
+          "cash": 0
+        }
+      }
+    ],
+    "fixtureNote": "Dec 2025 quarter EBITDA is 5 (was 25 in the audit's draft): with the COV-01 carry-forward the Sep cure stays in the Dec LTM, so with 25 the Dec test passes (3.75x) without any cure and the consecutive rule is never reached. With 5: LTM 80 + 20 carried = 100, 450 / 100 = 4.50x, a breach the consecutive Dec cure must not cure. Expected results unchanged."
+  },
+  "caseC_uncurable": {
+    "covenant": {
+      "metric": "max_capex",
+      "operator": "max",
+      "threshold": 50,
+      "firstTestDate": "2025-12-31",
+      "equityCureAllowed": true,
+      "maxCures": 2
+    },
+    "periods": [
+      {
+        "end": "2025-03-31",
+        "values": {
+          "capex": 15
+        }
+      },
+      {
+        "end": "2025-06-30",
+        "values": {
+          "capex": 15
+        }
+      },
+      {
+        "end": "2025-09-30",
+        "values": {
+          "capex": 15
+        }
+      },
+      {
+        "end": "2025-12-31",
+        "values": {
+          "capex": 15
+        }
+      }
+    ],
+    "cures": [
+      {
+        "testDate": "2025-12-31",
+        "kind": "equity_cure",
+        "amount": 30,
+        "resetThreshold": null,
+        "reference": null,
+        "note": null
+      }
+    ]
+  }
+}
