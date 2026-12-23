@@ -322,6 +322,8 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
     case "net_leverage":
     case "total_leverage": {
       const debt = balances.total_debt ?? 0
+      // A sign flip must never read as "no debt" and pass the test.
+      if (debt < 0) return finish({ missing: "Total debt is negative. Check the sign: debt is a balance owed and is entered as a positive number.", notes, periodIds, projected })
       const heldCash = def.key === "net_leverage" ? (balances.cash ?? 0) : 0
       const netting = nettableCash(heldCash, ctx.definition)
       const cash = netting.cash
@@ -352,8 +354,10 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
     case "interest_cover": {
       const interest = flows.interest_expense ?? 0
       components.push({ label: "LTM interest expense", value: interest, field: "interest_expense", basis: "ltm" })
-      if (interest < 0) notes.push("Interest is entered as a negative number. Check the sign: interest expense should be positive.")
-      if (interest <= 0) return finish({ value: null, components, notes, periodIds, forcedPass: "No interest expense in the period.", projected })
+      // Negative interest is nearly always a sign flip in the export; passing the
+      // test on it would hide a real result, so the test waits for the figure.
+      if (interest < 0) return finish({ missing: "Interest expense is negative over the twelve months. Check the sign: interest expense is entered as a positive number.", notes, periodIds, projected })
+      if (interest === 0) return finish({ value: null, components, notes, periodIds, forcedPass: "No interest expense in the period.", projected })
       const value = ebitda / interest
       const need = t * interest
       return finish({
@@ -367,12 +371,19 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
     }
     case "dscr":
     case "fccr": {
-      const taxes = flows.taxes_paid ?? 0
-      const capex = flows.capex ?? 0
+      // Negative taxes or capex (a refund, a disposal, or a sign flip) would add
+      // to cash flow available. They are counted as nil, which can only make
+      // the result more conservative, and a note says so.
+      const rawTaxes = flows.taxes_paid ?? 0
+      const rawCapex = flows.capex ?? 0
+      const taxes = Math.max(rawTaxes, 0)
+      const capex = Math.max(rawCapex, 0)
       const cfads = ebitda - taxes - capex
       const interest = flows.interest_expense ?? 0
       const principal = flows.scheduled_principal ?? 0
       const leases = def.key === "fccr" ? (flows.lease_payments ?? 0) : 0
+      const negService = [["Interest", interest], ["Scheduled principal", principal], ["Lease payments", leases]].filter(([, v]) => (v as number) < 0).map(([l]) => l)
+      if (negService.length) return finish({ missing: `${negService.join(" and ")} ${negService.length === 1 ? "is" : "are"} negative over the twelve months. Check the sign: debt service is entered as positive numbers.`, notes, periodIds, projected })
       const service = interest + principal + leases
       components.push({ label: "LTM cash taxes", value: -taxes, field: "taxes_paid", basis: "ltm" })
       components.push({ label: "LTM capex", value: -capex, field: "capex", basis: "ltm" })
@@ -381,7 +392,7 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
       components.push({ label: "LTM scheduled principal", value: principal, field: "scheduled_principal", basis: "ltm" })
       if (def.key === "fccr") components.push({ label: "LTM lease payments", value: leases, field: "lease_payments", basis: "ltm" })
       components.push({ label: def.key === "fccr" ? "Fixed charges" : "Debt service", value: service })
-      if (capex < 0 || taxes < 0) notes.push("Capex or taxes are negative. Enter cash outflows as positive numbers; the engine subtracts them.")
+      if (rawCapex < 0 || rawTaxes < 0) notes.push(`${rawCapex < 0 && rawTaxes < 0 ? "Capex and taxes are" : rawCapex < 0 ? "Capex is" : "Taxes are"} negative over the twelve months, so ${rawCapex < 0 && rawTaxes < 0 ? "they are" : "it is"} counted as nil here. Enter cash outflows as positive numbers.`)
       if (service <= 0) return finish({ value: null, components, notes, periodIds, forcedPass: "No debt service in the period.", projected })
       const value = cfads / service
       const need = t * service
@@ -403,7 +414,9 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
         ca += cureAmt
       }
       components.push({ label: "Current liabilities", value: cl, field: "current_liabilities", basis: "point" })
-      if (cl <= 0) return finish({ value: null, components, notes, periodIds, forcedPass: "No current liabilities.", projected })
+      if (cl < 0) return finish({ missing: "Current liabilities are negative. Check the sign: enter them as a positive number.", notes, periodIds, projected })
+      if (ca < 0) return finish({ missing: "Current assets are negative. Check the sign: enter them as a positive number.", notes, periodIds, projected })
+      if (cl === 0) return finish({ value: null, components, notes, periodIds, forcedPass: "No current liabilities.", projected })
       const value = ca / cl
       return finish({
         value,
@@ -416,6 +429,7 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
     }
     case "gearing": {
       const debt = balances.total_debt ?? 0
+      if (debt < 0) return finish({ missing: "Total debt is negative. Check the sign: debt is entered as a positive number.", notes, periodIds, projected })
       let equity = balances.total_equity ?? 0
       components.push({ label: "Total debt", value: debt, field: "total_debt", basis: "point" })
       components.push({ label: "Total equity", value: equity, field: "total_equity", basis: "point" })
@@ -442,6 +456,7 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
         components.push({ label: "Total equity", value: equity, field: "total_equity", basis: "point" })
         if (def.key === "min_tangible_net_worth") {
           const intang = balances.intangible_assets ?? 0
+          if (intang < 0) return finish({ missing: "Intangible assets are negative. Check the sign: they are deducted from equity and are entered as a positive number.", notes, periodIds, projected })
           components.push({ label: "Less intangibles and goodwill", value: -intang, field: "intangible_assets", basis: "point" })
           value = equity - intang
           label = "Tangible net worth"
