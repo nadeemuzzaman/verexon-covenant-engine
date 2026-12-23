@@ -43,6 +43,8 @@ export type Facility = {
   /** Payment-in-kind interest, % a year, added to the amount owed. */
   pikRatePct: number | null
   pikCompounding: PikCompounding
+  /** Days after each test date by which the compliance certificate is due. */
+  certDueDays: number | null
   notes: string | null
   isSample: boolean
 }
@@ -107,6 +109,7 @@ export function toFacility(r: Row): Facility {
     status: (r.status as Facility["status"]) ?? "active",
     pikRatePct: n(r.pik_rate_pct),
     pikCompounding: (["monthly", "quarterly", "semi_annual", "annual"].includes(String(r.pik_compounding)) ? r.pik_compounding : "quarterly") as PikCompounding,
+    certDueDays: n(r.cert_due_days),
     notes: s(r.notes),
     isSample: Boolean(r.is_sample),
   }

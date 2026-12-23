@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { loadDeadlines } from "@/lib/deadlines-data"
 import { getDisplayCurrency } from "@/lib/display-currency"
 import Link from "next/link"
 import { AlertOctagonIcon, AlertTriangleIcon, ArrowRightIcon, InfoIcon, LandmarkIcon, TableIcon } from "lucide-react"
@@ -92,7 +93,7 @@ export default async function DashboardPage() {
   const nextDates = active.map((v) => v.next.date).filter(Boolean).sort()
   const nextTest = nextDates[0]
   const flagged = unreviewedWarnings(data)
-  const briefing = buildBriefing(data)
+  const briefing = buildBriefing(data, await loadDeadlines(data))
   const buffer = effectiveWatchBuffer(ctx) / 100
 
   const headroom: HeadroomDatum[] = tested

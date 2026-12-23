@@ -8,9 +8,18 @@ import { PrepareCertificateForm } from "@/components/covenants/certificate-contr
 import { getWorkspaceData, toCertificate } from "@/lib/data"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { fmtDate } from "@/lib/covenants/format"
+import { DEADLINE_LABEL, DUE_SOON_DAYS, certificateDeadlines, type DeadlineStatus } from "@/lib/covenants/deadlines"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = { title: "Compliance certificates" }
+
+const DEADLINE_STYLE: Record<DeadlineStatus, string> = {
+  sent: "border-positive/40 bg-positive/10 text-positive",
+  approved: "border-positive/40 text-positive",
+  overdue: "border-negative/40 bg-negative/10 text-negative",
+  due_soon: "border-warning/40 bg-warning/10 text-warning",
+  upcoming: "border-border text-muted-foreground",
+}
 
 const STATUS_STYLE: Record<string, string> = {
   draft: "border-border text-muted-foreground",
@@ -25,6 +34,12 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const db = await createSupabaseServerClient()
   const { data: rows } = db ? await db.from("cov_certificates").select("*").order("test_date", { ascending: false }).order("prepared_at", { ascending: false }) : { data: [] }
   const certs = (rows ?? []).map(toCertificate)
+  const deadlines = certificateDeadlines(
+    data.facilities,
+    data.covenants,
+    certs.map((c) => ({ facilityId: c.facilityId, testDate: c.testDate.slice(0, 10), status: c.status, kind: c.kind, submittedAt: c.submittedAt })),
+    data.today,
+  ).filter((d) => !pre || d.facilityId === pre)
   const facilityName = new Map(data.facilities.map((f) => [f.id, f.name]))
 
   const options = data.facilities
@@ -58,6 +73,47 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
           </CardHeader>
           <CardContent>
             <PrepareCertificateForm facilities={options} preselect={pre} />
+          </CardContent>
+        </Card>
+      )}
+      {deadlines.length > 0 && (
+        <Card className="py-0" data-deadlines>
+          <CardHeader className="pt-6">
+            <CardTitle className="text-sm">
+              {(() => {
+                const late = deadlines.filter((d) => d.status === "overdue").length
+                const soon = deadlines.filter((d) => d.status === "due_soon").length
+                return late ? `${late} certificate${late === 1 ? " is" : "s are"} past the date the agreement sets` : soon ? `${soon} certificate${soon === 1 ? " is" : "s are"} due within ${DUE_SOON_DAYS} days` : "Every recent certificate is approved or not yet due"
+              })()}
+            </CardTitle>
+            <CardDescription>Due dates come from each facility&apos;s certificate term (days after the test date). A certificate counts once it is approved; sent shows when it went to the lender here.</CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto p-0 pb-2">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-6">Facility</TableHead>
+                  <TableHead>Test date</TableHead>
+                  <TableHead>Due</TableHead>
+                  <TableHead className="pr-6">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {deadlines.map((d) => (
+                  <TableRow key={`${d.facilityId}-${d.testDate}`}>
+                    <TableCell className="pl-6">{d.facilityName}</TableCell>
+                    <TableCell className="tabular-nums">{fmtDate(d.testDate)}</TableCell>
+                    <TableCell className="tabular-nums">{fmtDate(d.dueDate)}</TableCell>
+                    <TableCell className="pr-6">
+                      <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-xs", DEADLINE_STYLE[d.status])}>
+                        {DEADLINE_LABEL[d.status]}
+                        {d.status === "overdue" ? `, ${-d.daysLeft} day${d.daysLeft === -1 ? "" : "s"} late` : d.status === "due_soon" ? `, ${d.daysLeft} day${d.daysLeft === 1 ? "" : "s"} left` : ""}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
       )}

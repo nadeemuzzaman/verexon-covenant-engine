@@ -4,6 +4,7 @@
 import { METRICS } from "@/lib/covenants/metrics"
 import { covenantTitle, daysBetween, fmtDate, fmtPct } from "@/lib/covenants/format"
 import { unreviewedWarnings, type WorkspaceData } from "@/lib/data"
+import type { Deadline } from "@/lib/covenants/deadlines"
 
 export type BriefingItem = {
   severity: "critical" | "warning" | "info"
@@ -15,9 +16,25 @@ export type BriefingItem = {
   when?: string
 }
 
-export function buildBriefing(data: WorkspaceData): BriefingItem[] {
+export function buildBriefing(data: WorkspaceData, deadlines: Deadline[] = []): BriefingItem[] {
   const out: BriefingItem[] = []
   const lender = data.ctx.perspective === "lender"
+  const borrowerOf = (facilityId: string) => {
+    const f = data.facilities.find((x) => x.id === facilityId)
+    return f ? data.borrowers.find((b) => b.id === f.borrowerId)?.name ?? null : null
+  }
+  for (const d of deadlines) {
+    if (d.status !== "overdue" && d.status !== "due_soon") continue
+    const whose = lender && borrowerOf(d.facilityId) ? `${borrowerOf(d.facilityId)}, ${d.facilityName}` : d.facilityName
+    out.push({
+      severity: d.status === "overdue" ? "critical" : "warning",
+      title: d.status === "overdue" ? `Compliance certificate for ${fmtDate(d.testDate)} is overdue` : `Compliance certificate for ${fmtDate(d.testDate)} is due in ${d.daysLeft} day${d.daysLeft === 1 ? "" : "s"}`,
+      when: d.dueDate,
+      body: `${whose}. ${d.status === "overdue" ? `It was due on ${fmtDate(d.dueDate)}, ${-d.daysLeft} day${d.daysLeft === -1 ? "" : "s"} ago, and no approved certificate is recorded.` : `Due on ${fmtDate(d.dueDate)}. Prepare and approve it before then.`}`,
+      href: `/certificates?facility=${d.facilityId}`,
+      action: "Open certificates",
+    })
+  }
   const who = (v: WorkspaceData["views"][number]) => (lender ? `${v.borrower.name}, ${v.facility.name}` : v.facility.name)
 
   for (const v of data.views) {

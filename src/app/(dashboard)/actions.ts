@@ -113,6 +113,9 @@ export async function saveFacilityAction(_prev: ActionResult | undefined, fd: Fo
   const pik = amount(fd, "pik_rate_pct")
   if (pik.error) return { ok: false, message: `Payment-in-kind interest: ${pik.error}.` }
   if (pik.value !== null && (pik.value <= 0 || pik.value > 30)) return { ok: false, message: "Payment-in-kind interest must be more than 0% and at most 30% a year, or blank." }
+  const dueRaw = String(fd.get("cert_due_days") ?? "").trim()
+  const certDueDays = dueRaw ? Number(dueRaw) : null
+  if (certDueDays !== null && (!Number.isInteger(certDueDays) || certDueDays < 1 || certDueDays > 365)) return { ok: false, message: "Certificate due must be a whole number of days from 1 to 365, or blank." }
   const pikCompounding = String(fd.get("pik_compounding") ?? "quarterly")
   if (!["monthly", "quarterly", "semi_annual", "annual"].includes(pikCompounding)) return { ok: false, message: "Choose how often payment-in-kind interest is added." }
 
@@ -135,6 +138,7 @@ export async function saveFacilityAction(_prev: ActionResult | undefined, fd: Fo
     status,
     pik_rate_pct: pik.value,
     pik_compounding: pikCompounding,
+    cert_due_days: certDueDays,
     notes: longText(fd, "notes"),
   }
   const res = id
