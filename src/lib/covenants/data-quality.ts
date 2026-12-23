@@ -3,7 +3,7 @@
 // reason and where to fix it; nothing here changes a figure.
 
 import { METRICS } from "./metrics"
-import { fieldLabel, monthIndex, readableDate } from "./periods"
+import { fieldLabel, monthEndFromIndex, monthIndex, readableDate } from "./periods"
 import type { Covenant, DataIssue, FinancialField, FinancialPeriod } from "./types"
 
 const has = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v)
@@ -109,7 +109,35 @@ export function checkPeriod(p: FinancialPeriod, all: FinancialPeriod[], required
         })
       }
     }
-    // Year-to-date flows entered as period figures tend to rise every period within the year.
+  }
+
+  // Year-to-date figures entered as period figures: each quarter is roughly the
+  // first quarter times its position (100, 200, 300, 400). Summed into twelve
+  // months they overstate EBITDA and can turn a breach into a pass.
+  if (p.periodMonths === 3) {
+    const chain: FinancialPeriod[] = [p]
+    for (let k = 1; k <= 3; k++) {
+      const q = same.find((x) => monthIndex(x.periodEnd) === monthIndex(p.periodEnd) - 3 * k)
+      if (!q) break
+      chain.unshift(q)
+    }
+    if (chain.length >= 3) {
+      for (const f of ["revenue", "ebitda"] as const) {
+        const vals = chain.map((c) => c.values[f])
+        if (!vals.every((x) => has(x) && (x as number) > 0)) continue
+        const first = vals[0] as number
+        const cumulative = vals.every((x, i) => Math.abs((x as number) / first - (i + 1)) <= 0.12 * (i + 1))
+        if (cumulative && !out.some((o) => o.code === "year_to_date")) {
+          out.push({
+            code: "year_to_date",
+            severity: "warning",
+            field: f,
+            message: `${fieldLabel(f)} grows in step with the quarter count up to ${readableDate(p.periodEnd)} (about ${vals.map((x) => Math.round((x as number) / first)).join(", ")} times the first quarter). The figures look year to date.`,
+            fix: "Enter each quarter on its own (this quarter's year-to-date figure less the last one), or enter one 12-month period.",
+          })
+        }
+      }
+    }
   }
 
   const overlaps = all.filter(
@@ -146,7 +174,16 @@ export function findGaps(periods: FinancialPeriod[]): string[] {
     const seq = periods.filter((p) => p.periodMonths === len && !p.isProjection).sort((a, b) => monthIndex(a.periodEnd) - monthIndex(b.periodEnd))
     for (let i = 1; i < seq.length; i++) {
       const gap = monthIndex(seq[i].periodEnd) - monthIndex(seq[i - 1].periodEnd)
-      if (gap > len) out.push(`No ${len}-month period between ${seq[i - 1].periodEnd} and ${seq[i].periodEnd}.`)
+      if (gap > len) {
+        const missing = gap / len - 1
+        const name = len === 3 ? "quarter" : len === 1 ? "month" : len === 6 ? "half year" : "year"
+        const first = readableDate(monthEndFromIndex(monthIndex(seq[i - 1].periodEnd) + len))
+        out.push(
+          Number.isInteger(missing) && missing === 1
+            ? `The ${name} ending ${first} is missing (between ${readableDate(seq[i - 1].periodEnd)} and ${readableDate(seq[i].periodEnd)}).`
+            : `No ${len}-month period between ${readableDate(seq[i - 1].periodEnd)} and ${readableDate(seq[i].periodEnd)}; the first missing one ends ${first}.`,
+        )
+      }
     }
   }
   return out
