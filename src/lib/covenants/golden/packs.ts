@@ -55,10 +55,28 @@ export const PACKS = {
       BODY().replace(/^([^,\n]+),([^,\n]+|"[^"]*"),([^,\n]+|"[^"]*"),([^,\n]+|"[^"]*"),([^,\n]+|"[^"]*")$/gm, "$1,$2,$4,$5"),
   },
 
-  /** Figures in dirhams, said in the units row. */
+  /** Figures in dirhams, said in the units row: converted at the fixed peg. */
   otherCurrencyUnits: {
     name: "Units row in AED thousands",
     csv: "Units,AED thousands\n" + HEAD + BODY(),
+  },
+
+  /** Pakistani rupee books with no rate: there is no peg, so a rate is needed. */
+  floatingNoRate: {
+    name: "PKR figures without an exchange rate",
+    csv: "Currency,PKR\n" + HEAD + BODY(),
+  },
+
+  /** Pakistani rupee books with average and closing rates per quarter. */
+  floatingWithRates: {
+    name: "PKR figures with average and closing rates",
+    csv: "Currency,PKR\n" + HEAD + "Average rate,280,280,280,280\nClosing rate,280,280,280,250\n" + BODY(),
+  },
+
+  /** Rate typed the wrong way round (USD per dirham). */
+  invertedRate: {
+    name: "AED rate typed upside down",
+    csv: "Currency,AED\n" + HEAD + "Rate per USD,0.2723,0.2723,0.2723,0.2723\n" + BODY(),
   },
 
   /** One column pasted from a dirham ledger. */

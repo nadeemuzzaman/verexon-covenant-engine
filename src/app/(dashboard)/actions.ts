@@ -547,7 +547,7 @@ export async function uploadFinancialsAction(_prev: ActionResult | undefined, fd
     return { ok: false, message: `Nothing was imported: ${errors.length} problem${errors.length === 1 ? "" : "s"} to fix in the file.`, details: errors.map((e) => `${e.where}: ${e.message}`) }
   }
   if (parsed.periods.length === 0) return { ok: false, message: "No periods found in the file." }
-  const res = await storeParsed(s, borrowerId, parsed.periods, "upload", `${file.name} (${parsed.units === "full" ? "full figures" : parsed.units})`, fd.get("replace") === "on")
+  const res = await storeParsed(s, borrowerId, parsed.periods, "upload", `${file.name} (${parsed.units === "full" ? "full figures" : parsed.units}${parsed.conversion ? `; ${parsed.conversion.note}` : ""})`, fd.get("replace") === "on")
   const warnings = parsed.problems.filter((p) => p.severity === "warning").map((w) => `${w.where}: ${w.message}`)
   return { ...res, details: [...(res.details ?? []), ...warnings] }
 }

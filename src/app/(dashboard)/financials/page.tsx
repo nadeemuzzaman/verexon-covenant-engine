@@ -75,7 +75,7 @@ export default async function FinancialsPage({ searchParams }: { searchParams: P
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Upload figures</CardTitle>
-            <CardDescription>Fill the template (one column per period) and upload it. Errors stop the import and say which cell to fix.</CardDescription>
+            <CardDescription>Fill the template (one column per period) and upload it. Errors stop the import and say which cell to fix. Books in another currency are converted to US dollars: add a Currency row, as the template explains.</CardDescription>
           </CardHeader>
           <CardContent>
             <UploadForm borrowers={uploadTargets.map((b) => ({ id: b.id, name: b.name }))} borrowerId={borrower?.id} />
