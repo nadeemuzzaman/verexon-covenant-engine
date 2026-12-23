@@ -17,6 +17,14 @@
 
 export const SESSION_MARKER = "vx_shared_session"
 
+/**
+ * How long a shared sign-in cookie lives without use (audit PLAT-01, 23 Dec 2026).
+ * The cookie is renewed whenever the session refreshes (about hourly while in use),
+ * so active users stay signed in; an abandoned browser loses the session after 14
+ * days instead of the Supabase default of 400.
+ */
+export const SHARED_SESSION_MAX_AGE = 14 * 24 * 60 * 60
+
 function normalisedDomain(): string | null {
   if (process.env.NEXT_PUBLIC_SHARED_SESSION?.trim().toLowerCase() !== "on") return null
   const raw = process.env.NEXT_PUBLIC_AUTH_COOKIE_DOMAIN?.trim().toLowerCase()
@@ -39,7 +47,7 @@ export function sharedCookieDomain(host: string | null | undefined): string | un
 /** Cookie options for the Supabase client on this host. */
 export function sessionCookieOptions(host: string | null | undefined) {
   const domain = sharedCookieDomain(host)
-  return domain ? { domain, path: "/", sameSite: "lax" as const, secure: true } : undefined
+  return domain ? { domain, path: "/", sameSite: "lax" as const, secure: true, maxAge: SHARED_SESSION_MAX_AGE } : undefined
 }
 
 /** Supabase auth cookie names (the session and its chunks, and the PKCE verifier). */

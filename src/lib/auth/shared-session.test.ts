@@ -16,7 +16,7 @@ describe("shared session cookie domain", () => {
     process.env.NEXT_PUBLIC_AUTH_COOKIE_DOMAIN = ".verexonconsultancy.com"
     expect(sharedCookieDomain("cfo.verexonconsultancy.com")).toBe(".verexonconsultancy.com")
     expect(sharedCookieDomain("WarRoom.VerexonConsultancy.com:443")).toBe(".verexonconsultancy.com")
-    expect(sessionCookieOptions("covenant.verexonconsultancy.com")).toEqual({ domain: ".verexonconsultancy.com", path: "/", sameSite: "lax", secure: true })
+    expect(sessionCookieOptions("covenant.verexonconsultancy.com")).toEqual({ domain: ".verexonconsultancy.com", path: "/", sameSite: "lax", secure: true, maxAge: 14 * 24 * 60 * 60 })
   })
   it("keeps cookies host-only on other hosts", () => {
     process.env.NEXT_PUBLIC_SHARED_SESSION = "on"

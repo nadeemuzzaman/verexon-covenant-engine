@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { authConfig, isEmailAllowed, isPublicPath } from "@/lib/auth/config"
-import { SESSION_MARKER, expireHostOnly, isAuthCookie, sessionCookieOptions } from "@/lib/auth/shared-session"
+import { SESSION_MARKER, SHARED_SESSION_MAX_AGE, expireHostOnly, isAuthCookie, sessionCookieOptions } from "@/lib/auth/shared-session"
 import { contentSecurityPolicy, makeNonce } from "@/lib/csp"
 
 // Optimistic gate: refreshes the Supabase session cookie and sends anyone
@@ -81,10 +81,10 @@ function withSharedSession(
   const already = new Set(response.cookies.getAll().map((c) => c.name))
   for (const c of auth) {
     if (!already.has(c.name)) {
-      response.cookies.set(c.name, c.value, { ...cookieOptions, maxAge: 400 * 24 * 60 * 60 })
+      response.cookies.set(c.name, c.value, { ...cookieOptions, maxAge: SHARED_SESSION_MAX_AGE })
     }
   }
-  response.cookies.set(SESSION_MARKER, "1", { path: "/", sameSite: "lax", secure: true, httpOnly: true, maxAge: 400 * 24 * 60 * 60 })
+  response.cookies.set(SESSION_MARKER, "1", { path: "/", sameSite: "lax", secure: true, httpOnly: true, maxAge: SHARED_SESSION_MAX_AGE })
   // Raw headers go last: Next rewrites Set-Cookie from its own map on every cookies.set.
   for (const c of auth) response.headers.append("Set-Cookie", expireHostOnly(c.name))
   return response
