@@ -1,5 +1,6 @@
 "use client"
 
+import { niceScale } from "@/lib/chart-scale"
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { ANIM, GRID } from "@/components/charts/theme"
 import { useMoney } from "@/components/providers/format-provider"
@@ -35,6 +36,7 @@ export type HeadroomDatum = { name: string; headroom: number; status: TestStatus
 /** Ranked horizontal bars: headroom against each covenant at its latest test, tightest first. */
 export function HeadroomChart({ data, buffer }: { data: HeadroomDatum[]; buffer: number }) {
   const rows = [...data].sort((a, b) => a.headroom - b.headroom).slice(0, 14)
+  const scale = niceScale(Math.min(0, ...rows.map((r) => r.headroom)), Math.max(buffer + 0.05, ...rows.map((r) => r.headroom)))
   const height = Math.max(160, rows.length * 34 + 40)
   const table = {
     caption: "Headroom against each covenant at its latest test, tightest first",
@@ -48,7 +50,7 @@ export function HeadroomChart({ data, buffer }: { data: HeadroomDatum[]; buffer:
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 44, top: 20, bottom: 8 }}>
             <CartesianGrid horizontal={false} vertical stroke="var(--line)" />
-            <XAxis type="number" tickFormatter={(v) => `${Math.round(v * 100)}%`} tick={TICK} axisLine={false} tickLine={false} domain={[(min: number) => Math.min(-0.1, min), (max: number) => Math.max(0.5, max)]} />
+            <XAxis type="number" tickFormatter={(v) => `${Math.round(v * 100)}%`} tick={TICK} axisLine={false} tickLine={false} domain={[scale.lo, scale.hi]} ticks={scale.ticks} />
             <YAxis type="category" dataKey="name" width={210} tick={{ fontSize: 12, fill: "var(--text-body)" }} axisLine={false} tickLine={false} />
             <ReferenceLine x={0} stroke="var(--text-muted)" strokeWidth={1} />
             <ReferenceLine x={buffer} stroke="var(--warning)" strokeDasharray="4 4" label={{ value: "Watch", position: "top", fontSize: 10, fill: "var(--warning)" }} />
@@ -87,8 +89,9 @@ export function TrendChart({ data, kind, operator }: { data: TrendDatum[]; kind:
     return `${d.toLocaleString("en-US", { month: "short", timeZone: "UTC" })} ${String(d.getUTCFullYear()).slice(2)}`
   }
   const values = data.flatMap((d) => [d.actual, d.projected, d.threshold]).filter((v): v is number => v !== null && Number.isFinite(v))
-  const top = values.length ? Math.max(...values) * 1.15 : 1
-  const bottom = Math.min(0, ...values)
+  const scale = niceScale(Math.min(0, ...values), values.length ? Math.max(...values) * 1.1 : 1, 5)
+  const top = scale.hi
+  const bottom = scale.lo
   const rows = data.map((d) => ({ ...d, band: operator === "max" ? [d.threshold, top] : [bottom, d.threshold] }))
   const lastActual = rows.reduce((at, d, i) => (d.actual !== null ? i : at), -1)
   const lastProjected = rows.reduce((at, d, i) => (d.projected !== null ? i : at), -1)
@@ -115,7 +118,7 @@ export function TrendChart({ data, kind, operator }: { data: TrendDatum[]; kind:
           <ComposedChart data={rows} margin={{ left: 4, right: 48, top: 12, bottom: 4 }}>
             <CartesianGrid {...GRID} />
             <XAxis dataKey="date" tickFormatter={short} tick={TICK} axisLine={false} tickLine={false} />
-            <YAxis tickFormatter={fmt} tick={TICK} axisLine={false} tickLine={false} width={64} domain={[bottom, top]} allowDataOverflow />
+            <YAxis tickFormatter={fmt} tick={TICK} axisLine={false} tickLine={false} width={64} domain={[bottom, top]} ticks={scale.ticks} allowDataOverflow />
             <Tooltip
               contentStyle={tooltipStyle}
               labelFormatter={(l) => `Test date ${l}`}
@@ -134,9 +137,16 @@ export function TrendChart({ data, kind, operator }: { data: TrendDatum[]; kind:
 
 export type ExposureDatum = { name: string; compliant: number; watch: number; breach: number; unknown: number }
 
+/** Money axis with round ticks in the currency shown (ticks are given back in US dollars). */
+function moneyScale(max: number, factor: number) {
+  const s = niceScale(0, Math.max(1, max) * factor, 6)
+  return { domain: [0, s.hi / factor] as [number, number], ticks: s.ticks.map((t) => t / factor) }
+}
+
 /** Lender view: outstanding exposure by borrower, split by the worst current status. */
 export function ExposureChart({ data }: { data: ExposureDatum[] }) {
   const money = useMoney()
+  const axis = moneyScale(Math.max(0, ...data.map((d) => d.compliant + d.watch + d.breach + d.unknown)), money.factor)
   const height = Math.max(140, data.length * 36 + 40)
   const table = {
     caption: "Outstanding exposure by borrower, split by the worst current covenant status",
@@ -150,7 +160,7 @@ export function ExposureChart({ data }: { data: ExposureDatum[] }) {
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24, top: 8, bottom: 8 }}>
             <CartesianGrid horizontal={false} vertical stroke="var(--line)" />
-            <XAxis type="number" tickFormatter={(v) => money.fmtAxis(v)} tick={TICK} axisLine={false} tickLine={false} />
+            <XAxis type="number" tickFormatter={(v) => money.fmtAxis(v)} tick={TICK} axisLine={false} tickLine={false} domain={axis.domain} ticks={axis.ticks} />
             <YAxis type="category" dataKey="name" width={200} tick={{ fontSize: 12, fill: "var(--text-body)" }} axisLine={false} tickLine={false} />
             <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [money.fmtCurrency(Number(v)), String(n)]} cursor={{ fill: "var(--hover)" }} />
             <Bar dataKey="compliant" name="Compliant" stackId="a" fill="var(--positive)" barSize={16} />
@@ -169,6 +179,7 @@ export type MaturityDatum = { year: string; outstanding: number; facilities: num
 /** Lender maturity wall: outstanding exposure by the year it matures. */
 export function MaturityChart({ data, nearYear }: { data: MaturityDatum[]; nearYear: string }) {
   const money = useMoney()
+  const axis = moneyScale(Math.max(0, ...data.map((d) => d.outstanding)), money.factor)
   const table = {
     caption: "Outstanding exposure by maturity year",
     headers: ["Maturity year", "Outstanding", "Facilities"],
@@ -182,7 +193,7 @@ export function MaturityChart({ data, nearYear }: { data: MaturityDatum[]; nearY
           <BarChart data={data} margin={{ left: 4, right: 12, top: 20, bottom: 4 }}>
             <CartesianGrid {...GRID} />
             <XAxis dataKey="year" tick={TICK} axisLine={false} tickLine={false} />
-            <YAxis tickFormatter={(v) => money.fmtAxis(v)} tick={TICK} axisLine={false} tickLine={false} width={64} />
+            <YAxis tickFormatter={(v) => money.fmtAxis(v)} tick={TICK} axisLine={false} tickLine={false} width={64} domain={axis.domain} ticks={axis.ticks} />
             <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--hover)" }} formatter={(v, _n, item) => [money.fmtCurrency(Number(v)), `${(item?.payload as MaturityDatum)?.facilities ?? 0} facilities`]} />
             <Bar dataKey="outstanding" radius={[2, 2, 0, 0]} barSize={28} {...ANIM}>
               {data.map((d) => (

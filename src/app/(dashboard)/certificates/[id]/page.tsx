@@ -69,7 +69,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
           {snap.openIssues > 0 && cert.status !== "approved" && (
             <p className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
               <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" />
-              When prepared, {snap.openIssues} input period{snap.openIssues === 1 ? " had" : "s had"} unreviewed checks. Review them on the Financial inputs page before approval.
+              <span>When prepared, {snap.openIssues} input period{snap.openIssues === 1 ? " had" : "s had"} unreviewed checks. Review them on the Financial inputs page before approval.</span>
             </p>
           )}
           <CertificateWorkflow id={cert.id} status={cert.status} canApprove={canManage(data.ctx)} changed={changed} forecast={forecast} />
