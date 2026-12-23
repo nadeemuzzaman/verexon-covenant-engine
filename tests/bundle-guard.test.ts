@@ -17,6 +17,7 @@ const SERVER_ONLY_ENGINES: string[] = [
   "src/lib/covenants/metrics.ts",
   "src/lib/covenants/engine.ts",
   "src/lib/covenants/obligations.ts",
+  "src/lib/covenants/ebitda.ts",
 ]
 
 const SERVER_ONLY_RE = /^\s*import\s+["']server-only["']/m

@@ -18,7 +18,7 @@ import {
   saveDefinitionAction,
   submitCertificateAction,
 } from "@/app/(dashboard)/release-actions"
-import { ADJUSTMENT_HINT, ADJUSTMENT_LABEL, OUTSIDE_OVERALL_CAP_BY_DEFAULT, TEST_DATE_CATEGORIES } from "@/lib/covenants/ebitda"
+import { ADJUSTMENT_HINT, ADJUSTMENT_LABEL, OUTSIDE_OVERALL_CAP_BY_DEFAULT, TEST_DATE_CATEGORIES } from "@/lib/covenants/ebitda-labels"
 import { ADJUSTMENT_CATEGORIES, type EbitdaDefinition } from "@/lib/covenants/types"
 import { ActionButton } from "./action-button"
 import { Field, FormResult, selectCls, textareaCls } from "./form-result"
