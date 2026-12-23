@@ -55,7 +55,7 @@ function currencyOf(text: string): string | "ambiguous" | null {
 export const FIELD_ALIASES: Record<FinancialField, string[]> = {
   revenue: ["revenue", "revenues", "sales", "net sales", "turnover", "total revenue", "net revenue"],
   ebitda: ["ebitda", "reported ebitda", "ebitda reported", "operating ebitda"],
-  ebitda_addbacks: ["ebitda adjustments", "ebitda addbacks", "add backs", "addbacks", "adjustments", "permitted adjustments", "ebitda add backs"],
+  ebitda_addbacks: ["ebitda adjustments permitted by the facility", "permitted ebitda adjustments", "ebitda adjustments", "ebitda addbacks", "add backs", "addbacks", "adjustments", "permitted adjustments", "ebitda add backs"],
   interest_expense: ["interest expense", "interest", "finance costs", "interest paid", "net interest"],
   scheduled_principal: ["scheduled principal", "principal repayments", "scheduled principal repayments", "principal", "debt repayments", "loan repayments"],
   lease_payments: ["lease payments", "rent", "lease and rent payments", "rent and lease payments", "rentals"],

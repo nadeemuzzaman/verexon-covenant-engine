@@ -4,7 +4,7 @@ import { EvidenceBadge } from "@/components/covenants/evidence-badge"
 import { periodGrade } from "@/lib/covenants/evidence"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { AlertTriangleIcon, CheckCircle2Icon, InfoIcon, PencilIcon, PlusIcon } from "lucide-react"
+import { AlertTriangleIcon, CheckCircle2Icon, InfoIcon, PencilIcon, PlusIcon, DownloadIcon } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { buttonVariants } from "@/components/ui/button"
 import { PageHeader } from "@/components/shared/page-header"
@@ -51,9 +51,16 @@ export default async function FinancialsPage({ searchParams }: { searchParams: P
         description="The figures every test is calculated from, one column per period. Each period is checked on the way in; nothing is corrected for you. Flags need a reviewer's note before a certificate using them can be approved."
         isDemo={Boolean(borrower?.isSample)}
         actions={
-          <Link href={`/financials/new${borrower ? `?borrower=${borrower.id}` : ""}`} className={buttonVariants({ size: "sm", variant: "outline" })}>
-            <PlusIcon className="size-3.5" /> Enter a period
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {borrower && periods.length > 0 && (
+              <a href={`/api/inputs?borrower=${borrower.id}`} className={buttonVariants({ size: "sm", variant: "outline" })} data-export-inputs>
+                <DownloadIcon className="size-3.5" /> Download as Excel
+              </a>
+            )}
+            <Link href={`/financials/new${borrower ? `?borrower=${borrower.id}` : ""}`} className={buttonVariants({ size: "sm", variant: "outline" })}>
+              <PlusIcon className="size-3.5" /> Enter a period
+            </Link>
+          </div>
         }
       />
 

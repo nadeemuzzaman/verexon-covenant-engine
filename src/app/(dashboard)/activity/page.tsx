@@ -7,6 +7,11 @@ import { getActiveContext } from "@/lib/workspace"
 import { METRICS } from "@/lib/covenants/metrics"
 import { fmtDate } from "@/lib/covenants/format"
 import type { MetricKey } from "@/lib/covenants/types"
+import { LocalTime } from "@/components/local-time"
+import Link from "next/link"
+import type { ReactNode } from "react"
+
+const PAGE_SIZE = 50
 
 export const metadata: Metadata = { title: "Activity" }
 
@@ -45,13 +50,13 @@ const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 /** Turns a stored value into words a reader can check: names for people, dates for timestamps. */
-function readable(v: unknown, people: Map<string, string>): string {
+function readable(v: unknown, people: Map<string, string>): ReactNode {
   if (v === null || v === undefined || v === "") return "blank"
   if (typeof v === "boolean") return v ? "yes" : "no"
   if (typeof v === "number") return v.toLocaleString("en-US")
   if (typeof v === "string") {
     if (UUID.test(v)) return people.get(v) ?? "a workspace member"
-    if (TIMESTAMP.test(v)) return new Date(v).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC"
+    if (TIMESTAMP.test(v)) return <LocalTime iso={v} />
     if (DATE.test(v)) return fmtDate(v)
     if (v in METRICS) return METRICS[v as MetricKey].name
     return `"${v.replace(/_/g, " ")}"`
@@ -60,17 +65,28 @@ function readable(v: unknown, people: Map<string, string>): string {
   return "updated"
 }
 
-function describeChanges(detail: unknown, people: Map<string, string>): string | null {
+function describeChanges(detail: unknown, people: Map<string, string>): ReactNode[] | null {
   if (!detail || typeof detail !== "object") return null
   const keys = Object.keys(detail as Record<string, unknown>).filter((k) => !["updated_at", "issues", "id", "client_id", "fingerprint"].includes(k))
   if (keys.length === 0) return null
-  const pretty = keys.slice(0, 6).map((k) => {
+  const parts: ReactNode[] = keys.slice(0, 6).map((k, i) => {
     const v = (detail as Record<string, { from?: unknown; to?: unknown }>)[k]
     const label = FIELD_LABEL[k] ?? k.replace(/_/g, " ")
-    if (v && typeof v === "object" && "from" in v) return `${label}: ${readable(v.from, people)} to ${readable(v.to, people)}`
-    return label
+    return (
+      <span key={k}>
+        {i > 0 ? "; " : ""}
+        {v && typeof v === "object" && "from" in v ? (
+          <>
+            {label}: {readable(v.from, people)} to {readable(v.to, people)}
+          </>
+        ) : (
+          label
+        )}
+      </span>
+    )
   })
-  return pretty.join("; ") + (keys.length > 6 ? `; and ${keys.length - 6} more` : "")
+  if (keys.length > 6) parts.push(<span key="more">; and {keys.length - 6} more</span>)
+  return parts
 }
 
 function readableSummary(summary: unknown): string | null {
@@ -81,11 +97,23 @@ function readableSummary(summary: unknown): string | null {
   return s
 }
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const sp = await searchParams
+  const page = Math.max(1, Math.min(1000, Number.parseInt(sp.page ?? "1", 10) || 1))
+  const from = (page - 1) * PAGE_SIZE
   const ctx = await getActiveContext()
   const db = await createSupabaseServerClient()
-  const { data, error } = db ? await db.from("cov_activity").select("*").order("created_at", { ascending: false }).limit(500) : { data: null, error: null }
-  const items = (data ?? []) as Record<string, unknown>[]
+  const { data, error: queryError, count } = db
+    ? await db.from("cov_activity").select("*", { count: "exact" }).order("created_at", { ascending: false }).range(from, from + PAGE_SIZE)
+    : { data: null, error: null, count: 0 }
+  // Asking past the last page is not an error to show: the page is just empty.
+  const pastEnd = (queryError as { code?: string } | null)?.code === "PGRST103"
+  const error = pastEnd ? null : queryError
+  // One row more than a page is read, so "Older" shows even where no count comes back.
+  const rows = (data ?? []) as Record<string, unknown>[]
+  const hasMore = rows.length > PAGE_SIZE
+  const items = rows.slice(0, PAGE_SIZE)
+  const total = typeof count === "number" ? count : null
   // People appear by email: every member who has made a change is in the log itself.
   const people = new Map<string, string>()
   for (const it of items) if (it.actor && it.actor_email) people.set(String(it.actor), String(it.actor_email))
@@ -97,7 +125,7 @@ export default async function Page() {
       />
       {error ? (
         <EmptyPanel title="The activity log couldn't be read" body={error.message} cta={false} />
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && page === 1 ? (
         <EmptyPanel title="No activity yet" body="Changes appear here as soon as anything is added or edited." href="/facilities" ctaLabel="Set up a facility" />
       ) : (
         <Card className="py-0">
@@ -112,19 +140,28 @@ export default async function Page() {
                       {ENTITY[String(it.entity)] ?? String(it.entity).replace(/^cov_/, "").replace(/_/g, " ")} {ACTION[String(it.action)] ?? String(it.action)}
                       {summary ? <span className="font-normal text-muted-foreground">: {summary}</span> : null}
                     </p>
-                    <time className="text-xs tabular-nums text-muted-foreground" dateTime={String(it.created_at)}>
-                      {new Date(String(it.created_at)).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
-                    </time>
+                    <LocalTime iso={String(it.created_at)} className="text-xs tabular-nums text-muted-foreground" />
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {it.actor_email ? `By ${String(it.actor_email)}` : "By the system"}
-                    {changes ? `. ${changes}` : ""}
+                    {changes ? <>. {changes}</> : null}
                   </p>
                 </div>
               )
             })}
           </CardContent>
         </Card>
+      )}
+      {!error && (hasMore || page > 1) && (
+        <nav aria-label="Activity pages" className="flex items-center justify-between text-sm text-muted-foreground" data-activity-pages>
+          <span>
+            {items.length === 0 ? `No entries on page ${page}` : `Entries ${from + 1} to ${from + items.length}${total !== null ? ` of ${total.toLocaleString("en-US")}` : ""}`}
+          </span>
+          <span className="flex gap-3">
+            {page > 1 ? <Link className="text-foreground underline-offset-4 hover:underline" href={`/activity?page=${page - 1}`}>Newer</Link> : null}
+            {hasMore ? <Link className="text-foreground underline-offset-4 hover:underline" href={`/activity?page=${page + 1}`}>Older</Link> : null}
+          </span>
+        </nav>
       )}
     </div>
   )

@@ -1,5 +1,6 @@
 "use client"
 
+import { LocalTime } from "@/components/local-time"
 import { useFormSubmit } from "@/hooks/use-form-submit"
 import { useActionState, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
@@ -64,7 +65,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 
 type TabId = "account" | "appearance" | "workspace" | "app" | "platform" | "shortcuts" | "status"
 
-const fmtDate = (d: string | null) => (d ? `${new Date(d).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC` : "Not yet")
+const fmtDate = (d: string | null) => (d ? <LocalTime iso={d} /> : "Not yet")
 
 function Field({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor: string; children: React.ReactNode }) {
   return (

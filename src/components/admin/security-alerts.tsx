@@ -1,8 +1,9 @@
+import { LocalTime } from "@/components/local-time"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { SECURITY_EVENT_LABEL, lastDay, type SecurityEvent } from "@/lib/security-events"
 
-const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC"
+const when = (iso: string) => <LocalTime iso={iso} style="short" />
 
 export function SecurityAlerts({ events, error }: { events: SecurityEvent[]; error: string | null }) {
   const day = lastDay(events)
