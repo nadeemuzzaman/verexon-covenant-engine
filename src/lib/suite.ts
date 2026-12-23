@@ -9,6 +9,14 @@ export interface SuiteProduct {
   name: string
   url: string
   current: boolean
+  /** founder, investor or both (platform.apps.suite). */
+  suite: string
+}
+
+export interface SuiteGroup {
+  key: "founder" | "investor"
+  label: string
+  products: SuiteProduct[]
 }
 
 export interface SuiteCompany {
@@ -20,11 +28,13 @@ export interface SuiteCompany {
 export interface SuiteNav {
   /** Products on the user's plan, current one included. Empty when the user has only this one. */
   products: SuiteProduct[]
+  /** The same products under their suite headings (merge stage 2). Empty when products is empty. */
+  groups: SuiteGroup[]
   /** Companies the user can switch between in this product. Empty when there is only one. */
   companies: SuiteCompany[]
 }
 
-export const EMPTY_SUITE: SuiteNav = { products: [], companies: [] }
+export const EMPTY_SUITE: SuiteNav = { products: [], groups: [], companies: [] }
 
 type Row = Record<string, unknown>
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? (v.filter((r) => r && typeof r === "object") as Row[]) : [])
@@ -48,16 +58,43 @@ export function buildSuiteNav(apps: unknown, workspaces: unknown, appKey: string
     const url = safeProductUrl(r.base_url)
     const key = text(r.key)
     if (!key || !url) continue
-    products.push({ key, name: text(r.name) || key, url, current: key === appKey })
+    products.push({ key, name: text(r.name) || key, url, current: key === appKey, suite: text(r.suite) })
   }
   const companies: SuiteCompany[] = rows(workspaces)
     .filter((r) => r.kind === kind && Array.isArray(r.apps) && (r.apps as unknown[]).includes(appKey))
     .map((r) => ({ id: text(r.id), name: text(r.name) || "Unnamed", active: r.is_active === true }))
     .filter((c) => c.id)
-  return {
-    products: products.length > 1 && products.some((p) => p.current) ? products : [],
-    companies: companies.length > 1 ? companies : [],
+  const shown = products.length > 1 && products.some((p) => p.current) ? products : []
+  return { products: shown, groups: groupBySuite(shown), companies: companies.length > 1 ? companies : [] }
+}
+
+const SUITES: { key: SuiteGroup["key"]; label: string }[] = [
+  { key: "founder", label: "Founder suite" },
+  { key: "investor", label: "Investor suite" },
+]
+
+/**
+ * Put products under the Founder and Investor suites. A product for both
+ * (Covenant Engine) goes under the suite the user's other products are in,
+ * under both when they have both kinds, and under Founder when it is alone.
+ * Products with an unknown suite go under Founder so nothing is hidden.
+ */
+export function groupBySuite(products: SuiteProduct[]): SuiteGroup[] {
+  if (products.length === 0) return []
+  const kind = (p: SuiteProduct) => (p.suite === "investor" ? "investor" : p.suite === "both" ? "both" : "founder")
+  const hasFounder = products.some((p) => kind(p) === "founder")
+  const hasInvestor = products.some((p) => kind(p) === "investor")
+  const groups: SuiteGroup[] = []
+  for (const s of SUITES) {
+    const list = products.filter((p) => {
+      const k = kind(p)
+      if (k === s.key) return true
+      if (k !== "both") return false
+      return s.key === "founder" ? hasFounder || !hasInvestor : hasInvestor
+    })
+    if (list.length > 0) groups.push({ ...s, products: list })
   }
+  return groups
 }
 
 /**
