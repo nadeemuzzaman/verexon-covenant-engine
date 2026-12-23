@@ -12,6 +12,10 @@ import { covenantTitle, daysBetween, fmtDate, fmtMetric, fmtPct } from "@/lib/co
 import type { TestStatus } from "@/lib/covenants/types"
 import { makeMoneyFormatters } from "@/lib/format-prefs"
 import { cn } from "@/lib/utils"
+import { loadDeadlines } from "@/lib/deadlines-data"
+import { loadObligationItems } from "@/lib/obligations-data"
+
+type DueRow = { key: string; what: string; facility: string; period: string; due: string; daysLeft: number; href: string }
 
 export const metadata: Metadata = { title: "Test calendar" }
 
@@ -44,11 +48,52 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
 
   const byDate = new Map<string, typeof rows>()
   for (const row of rows) byDate.set(row.r.testDate, [...(byDate.get(row.r.testDate) ?? []), row])
+  const [deadlines, obligations] = await Promise.all([loadDeadlines(data), loadObligationItems(data)])
+  const open = (st: string) => st === "overdue" || st === "due_soon" || st === "upcoming"
+  const facName = (id: string) => data.facilities.find((f) => f.id === id)?.name ?? "Facility"
+  const dueRows: DueRow[] = [
+    ...deadlines.filter((d) => open(d.status)).map((d) => ({ key: `c-${d.facilityId}-${d.testDate}`, what: "Compliance certificate", facility: d.facilityName, period: d.testDate, due: d.dueDate, daysLeft: d.daysLeft, href: `/certificates?facility=${d.facilityId}` })),
+    ...obligations.filter((o) => open(o.status)).map((o) => ({ key: `o-${o.obligationId}-${o.periodEnd}`, what: o.label, facility: facName(o.facilityId), period: o.periodEnd, due: o.dueDate, daysLeft: o.daysLeft, href: `/facilities/${o.facilityId}#reporting` })),
+  ].sort((a, b) => a.due.localeCompare(b.due))
   const counts = Object.fromEntries(FILTERS.map((f) => [f.id, data.views.flatMap((v) => v.results).filter((r) => f.match(r.status, r.projected)).length]))
 
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 pt-0 md:p-6 md:pt-0">
       <PageHeader title="Test calendar" description="Every test date from the first test to twelve months ahead, with the result where the figures exist. Future dates use projections where you have entered them." isDemo={data.hasSample} />
+      {dueRows.length > 0 && (
+        <Card className="py-0" data-reporting-due>
+          <CardHeader className="pt-6">
+            <CardTitle className="text-sm">Reporting due to the lender</CardTitle>
+            <CardDescription>Certificates not yet approved and reporting items not yet delivered, soonest due first. Due dates come from each facility&apos;s certificate term and reporting obligations.</CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto p-0 pb-2">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-6">Item</TableHead>
+                  <TableHead>Facility</TableHead>
+                  <TableHead>Period</TableHead>
+                  <TableHead>Due</TableHead>
+                  <TableHead className="pr-6 text-right">Days</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {dueRows.map((r) => (
+                  <TableRow key={r.key}>
+                    <TableCell className="pl-6"><Link href={r.href} className="hover:underline">{r.what}</Link></TableCell>
+                    <TableCell>{r.facility}</TableCell>
+                    <TableCell className="tabular-nums">{fmtDate(r.period)}</TableCell>
+                    <TableCell className="tabular-nums">{fmtDate(r.due)}</TableCell>
+                    <TableCell className={cn("pr-6 text-right tabular-nums", r.daysLeft < 0 ? "text-negative" : r.daysLeft <= 14 ? "text-warning" : "text-muted-foreground")}>
+                      {r.daysLeft < 0 ? `${-r.daysLeft} late` : r.daysLeft === 0 ? "today" : `${r.daysLeft} left`}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
       <nav aria-label="Filter" className="flex flex-wrap gap-1.5">
         {FILTERS.map((f) => (
           <Link key={f.id} href={f.id === "all" ? "/tests" : `/tests?status=${f.id}`} className={cn("rounded-full border px-3 py-1 text-sm", f.id === filter.id ? "border-primary bg-primary/10 font-medium" : "text-muted-foreground hover:bg-muted")}>
