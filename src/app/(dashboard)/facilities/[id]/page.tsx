@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { PIK_COMPOUNDING_LABEL, accreted, pikNext12m } from "@/lib/covenants/pik"
 import { getDisplayCurrency } from "@/lib/display-currency"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
@@ -70,6 +71,20 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
           </div>
         ))}
       </div>
+
+      {facility.pikRatePct !== null && facility.outstanding !== null && facility.status !== "repaid" && (
+        <p className="rounded-lg border bg-card px-4 py-3 text-sm text-muted-foreground" data-pik-summary>
+          Payment-in-kind interest of {facility.pikRatePct}% a year, added {PIK_COMPOUNDING_LABEL[facility.pikCompounding]}, adds about{" "}
+          <span className="font-medium text-foreground tabular-nums">{money.fmtCurrency(pikNext12m(facility, data.today))}</span> to the amount owed in the next 12 months
+          {facility.maturityDate && facility.maturityDate > data.today ? (
+            <>
+              ; about <span className="font-medium text-foreground tabular-nums">{money.fmtCurrency(accreted(facility, data.today, facility.maturityDate))}</span> is due at maturity on {fmtDate(facility.maturityDate)}.
+            </>
+          ) : (
+            "."
+          )}
+        </p>
+      )}
 
       {views.length === 0 && (
         <Card>

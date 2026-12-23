@@ -256,7 +256,8 @@ export default async function DashboardPage() {
           <CardHeader>
             <CardTitle className="text-sm">{maturityTitle(wall, money.fmtCurrencyCompact)}</CardTitle>
             <CardDescription>
-              Outstanding by the year each facility matures, {money.unitLabel}. Amber bars fall within the next 24 months.
+              {wall.pik > 0 ? "Amount due" : "Outstanding"} by the year each facility matures, {money.unitLabel}. Amber bars fall within the next 24 months.
+              {wall.pik > 0 && ` Includes ${money.fmtCurrencyCompact(wall.pik)} of payment-in-kind interest expected to be added by maturity.`}
               {wall.undated > 0 && ` ${money.fmtCurrencyCompact(wall.undated)} has no maturity date; add it on the facility.`}
             </CardDescription>
           </CardHeader>

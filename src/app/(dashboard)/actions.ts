@@ -110,6 +110,11 @@ export async function saveFacilityAction(_prev: ActionResult | undefined, fd: Fo
   if (signed && maturity && maturity <= signed) return { ok: false, message: "Maturity must be after the signing date." }
   const status = String(fd.get("status") ?? "active")
   if (!["active", "repaid", "in_default"].includes(status)) return { ok: false, message: "Choose the facility status." }
+  const pik = amount(fd, "pik_rate_pct")
+  if (pik.error) return { ok: false, message: `Payment-in-kind interest: ${pik.error}.` }
+  if (pik.value !== null && (pik.value <= 0 || pik.value > 30)) return { ok: false, message: "Payment-in-kind interest must be more than 0% and at most 30% a year, or blank." }
+  const pikCompounding = String(fd.get("pik_compounding") ?? "quarterly")
+  if (!["monthly", "quarterly", "semi_annual", "annual"].includes(pikCompounding)) return { ok: false, message: "Choose how often payment-in-kind interest is added." }
 
   let borrowerId = text(fd, "borrower_id", 40)
   if (!borrowerId) {
@@ -128,6 +133,8 @@ export async function saveFacilityAction(_prev: ActionResult | undefined, fd: Fo
     signed_date: signed,
     maturity_date: maturity,
     status,
+    pik_rate_pct: pik.value,
+    pik_compounding: pikCompounding,
     notes: longText(fd, "notes"),
   }
   const res = id

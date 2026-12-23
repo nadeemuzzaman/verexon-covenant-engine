@@ -28,6 +28,7 @@ export type Borrower = {
 }
 import type { FacilityType } from "@/lib/facility-labels"
 export { FACILITY_TYPE_LABEL } from "@/lib/facility-labels"
+import type { PikCompounding } from "@/lib/covenants/pik"
 export type Facility = {
   id: string
   borrowerId: string
@@ -39,6 +40,9 @@ export type Facility = {
   signedDate: string | null
   maturityDate: string | null
   status: "active" | "repaid" | "in_default"
+  /** Payment-in-kind interest, % a year, added to the amount owed. */
+  pikRatePct: number | null
+  pikCompounding: PikCompounding
   notes: string | null
   isSample: boolean
 }
@@ -101,6 +105,8 @@ export function toFacility(r: Row): Facility {
     signedDate: s(r.signed_date),
     maturityDate: s(r.maturity_date),
     status: (r.status as Facility["status"]) ?? "active",
+    pikRatePct: n(r.pik_rate_pct),
+    pikCompounding: (["monthly", "quarterly", "semi_annual", "annual"].includes(String(r.pik_compounding)) ? r.pik_compounding : "quarterly") as PikCompounding,
     notes: s(r.notes),
     isSample: Boolean(r.is_sample),
   }
