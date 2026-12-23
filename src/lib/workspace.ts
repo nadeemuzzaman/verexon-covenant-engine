@@ -4,7 +4,8 @@
 // workspace's rows.
 
 import { cache } from "react"
-import { buildSuiteNav, EMPTY_SUITE, workspaceHasApp, type SuiteNav } from "@/lib/suite"
+import { buildSuiteNav, EMPTY_SUITE, type SuiteNav } from "@/lib/suite"
+import { decideEntitlement, entitlementLookup } from "@/lib/entitlement"
 import type { User } from "@supabase/supabase-js"
 import { createSupabaseServerClient, getCurrentUser, type CovDb } from "@/lib/supabase/auth"
 
@@ -34,6 +35,8 @@ export type WorkspaceContext = {
   app: { defaultWatchBufferPct: number; requireInputReview: boolean; certificateDisclaimer: string }
   /** False when the user's plan doesn't include Covenant Engine (shared platform entitlements). */
   entitled: boolean
+  /** True when the plan couldn't be read and PLATFORM_ENTITLEMENT_MODE=closed keeps the user out (audit PLAT-05). */
+  planUnknown: boolean
   /** Links to the user's other Verexon products and companies (merge stage 1). */
   suite: SuiteNav
 }
@@ -56,6 +59,7 @@ export function parseContext(user: User, raw: Raw | null): WorkspaceContext | nu
   const app = (raw.app ?? {}) as Raw
   return {
     entitled: true,
+    planUnknown: false,
     suite: EMPTY_SUITE,
     user,
     profile: {
@@ -101,17 +105,24 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext | nu
   const ctx = parseContext(user, data as Raw | null)
   if (!ctx) return null
   const platform = await loadPlatform(supabase)
+  const plan = decideEntitlement(entitlementLookup(platform.workspaces, ctx.clientId, APP_KEY))
+  if (plan.answer.kind === "unknown") {
+    console.warn(
+      `[covenant-engine][workspace] plan could not be confirmed; ${plan.answer.letIn ? "letting the user in (entitlement mode open)" : "holding at the status page (entitlement mode closed)"}`,
+    )
+  }
   return {
     ...ctx,
-    entitled: workspaceHasApp(platform.workspaces, ctx.clientId, APP_KEY),
+    entitled: plan.entitled,
+    planUnknown: plan.planUnknown,
     suite: buildSuiteNav(platform.apps, platform.workspaces, APP_KEY, "company"),
   }
 })
 
 /**
  * The user's products and companies from the shared platform layer. A failed
- * lookup returns null for that part, which keeps access open (an outage never
- * locks a paying client out) and hides the switcher.
+ * lookup returns null for that part: the plan answer is then "unknown" (open
+ * mode lets the user in, closed mode shows the status page) and the switcher hides.
  */
 async function loadPlatform(supabase: CovDb): Promise<{ apps: unknown; workspaces: unknown }> {
   const run = async (fn: "my_apps" | "my_workspaces") => {
