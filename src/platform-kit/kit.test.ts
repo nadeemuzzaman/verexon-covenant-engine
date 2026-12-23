@@ -5,6 +5,7 @@ import { FIRST_STEPS, suiteOnboarding } from "./onboarding"
 import { entitlementMode, planAnswer } from "./plan"
 import { asFirmRole, canApproveChange, firmCan, firmRoleLabel, invitableRoles } from "./team"
 import { portfolioWatch, STALE_DAYS } from "./portfolio"
+import { inputProblem, leakedStrings, roundDeep, runCompute, shapeResult } from "./compute"
 
 const row = (o: Record<string, unknown>) => ({
   workspace_id: "w1", workspace_name: "Alpha Co", workspace_kind: "company", app_key: "cfo_suite", app_name: "CFO Suite",
@@ -181,5 +182,29 @@ describe("portfolio watch", () => {
   })
   it("says nothing when no company is linked", () => {
     expect(portfolioWatch([], now)).toEqual({ act: 0, watch: 0, stale: 0, linked: 0, attention: [] })
+  })
+})
+
+describe("server compute (anti-cloning)", () => {
+  it("checks input size and rows before any work", () => {
+    expect(inputProblem({ grid: [[1], [2]] }, { maxBytes: 1000, maxRows: 1 })).toBe("Up to 1 rows at a time.")
+    expect(inputProblem("x".repeat(50), { maxBytes: 10 })).toMatch(/too large/)
+    expect(inputProblem([1, 2], { maxBytes: 100, maxRows: 5 })).toBeNull()
+  })
+  it("keeps only named fields and rounds numbers", () => {
+    expect(shapeResult({ total: 1, workings: [1, 2] }, ["total"])).toEqual({ total: 1 })
+    expect(roundDeep({ a: 1.23456, b: [2.005, "x"], c: { d: Number.NaN } })).toEqual({ a: 1.23, b: [2.01, "x"], c: { d: Number.NaN } })
+  })
+  it("runs the engine only when allowed and never throws", async () => {
+    const run = async (x: number) => ({ y: x * 2, secret: 7 })
+    expect(await runCompute({ input: 2, allow: async () => true, run, shape: (r) => ({ y: r.y }) })).toEqual({ ok: true, value: { y: 4 } })
+    expect(await runCompute({ input: 2, allow: async () => false, run, shape: (r) => r })).toMatchObject({ ok: false })
+    expect(await runCompute({ input: 2, allow: async () => { throw new Error("db") }, run, shape: (r) => r })).toMatchObject({ ok: false })
+    expect(await runCompute({ input: 2, allow: async () => true, run: () => { throw new Error("bad") }, shape: (r) => r })).toEqual({ ok: false, error: "That could not be worked out. Check the input and try again." })
+  })
+  it("finds engine strings that reached browser code", () => {
+    const mod = 'const a = "Debt and fees exceed the sale price, so shareholders receive nothing."; const b = "short"'
+    expect(leakedStrings(mod, "x Debt and fees exceed the sale price, so shareholders receive nothing. y")).toHaveLength(1)
+    expect(leakedStrings(mod, "nothing here")).toEqual([])
   })
 })
