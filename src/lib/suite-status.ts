@@ -5,7 +5,8 @@
 // facilities are referred to by their position ("Facility 2").
 
 import { publishStatus, type StatusInput } from "@/platform-kit/status"
-import { isSuiteKey, type SuiteKey } from "@/platform-kit/suite-home"
+import { isSuiteKey, safePath, type SuiteHome, type SuiteKey } from "@/platform-kit/suite-home"
+import { FIRST_STEPS, suiteOnboarding, type OnboardingStep } from "@/platform-kit/onboarding"
 import type { SuiteGroup } from "@/lib/suite"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { covenantTitle, fmtDate, fmtPct } from "@/lib/covenants/format"
@@ -23,6 +24,42 @@ export function pickSuite(raw: unknown, groups: SuiteGroup[]): SuiteKey {
   // Only a suite the switcher actually shows for this user; anything else falls back.
   if (isSuiteKey(v) && groups.some((g) => g.key === v)) return v
   return groups.find((g) => g.products.some((p) => p.current))?.key ?? "founder"
+}
+
+/** Where a "Get started" row on the suite home goes, or null once the step is done. */
+export type OnboardingLink =
+  | { kind: "here"; path: string }
+  | { kind: "switch"; workspaceId: string; path: string }
+  | { kind: "away"; href: string }
+
+export interface OnboardingRow extends OnboardingStep {
+  key: string
+  link: OnboardingLink | null
+}
+
+/**
+ * The suite home's "Get started" list, or null when every product is set up.
+ * A step in Covenant Engine opens in-app for the active company; for another of
+ * the user's companies it switches company first (the kit's link would open the
+ * step in the wrong company). Other products link to their own address.
+ */
+export function onboardingRows(home: SuiteHome): { rows: OnboardingRow[]; done: number; total: number } | null {
+  const ob = suiteOnboarding(home)
+  if (!ob) return null
+  // The kit makes one step per card that has a first step, in card order.
+  const cards = home.cards.filter((c) => FIRST_STEPS[c.appKey] && safePath(FIRST_STEPS[c.appKey].path))
+  const rows = ob.steps.map((step, i): OnboardingRow => {
+    const card = cards[i]
+    const matched = card && card.appKey === step.appKey && card.workspaceName === step.workspaceName ? card : null
+    const key = `${step.appKey}-${matched?.workspaceId ?? i}`
+    if (step.done) return { ...step, key, link: null }
+    if (step.appKey === APP_KEY && matched) {
+      const path = new URL(step.href).pathname
+      return { ...step, key, link: matched.current ? { kind: "here", path } : { kind: "switch", workspaceId: matched.workspaceId, path } }
+    }
+    return { ...step, key, link: { kind: "away", href: step.href } }
+  })
+  return { rows, done: ob.done, total: ob.total }
 }
 
 /** Headroom below this share of the threshold puts a covenant on the suite home's watch list. */

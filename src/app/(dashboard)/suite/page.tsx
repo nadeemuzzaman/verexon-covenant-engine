@@ -2,12 +2,12 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
-import { ArrowRightIcon, ArrowUpRightIcon } from "lucide-react"
+import { ArrowRightIcon, ArrowUpRightIcon, CheckCircle2Icon, CircleIcon } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { PageHeader } from "@/components/shared/page-header"
 import { buildSuiteHome, isSuiteKey, SUITE_LABELS, updatedLabel, type SuiteHome, type SuiteKey, type Tone } from "@/platform-kit/suite-home"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
-import { pickSuite } from "@/lib/suite-status"
+import { onboardingRows, pickSuite, type OnboardingRow } from "@/lib/suite-status"
 import { APP_KEY, getActiveContext } from "@/lib/workspace"
 import { cn } from "@/lib/utils"
 import { switchCompanyAction } from "@/app/(dashboard)/suite-actions"
@@ -31,7 +31,38 @@ const TONE: Record<Tone, { text: string; badge: string; value: string }> = {
 /** Opens another of the user's companies in Covenant Engine (the database checks membership). */
 async function openCompany(formData: FormData) {
   "use server"
-  await switchCompanyAction(String(formData.get("company") ?? ""))
+  const next = formData.get("next")
+  await switchCompanyAction(String(formData.get("company") ?? ""), typeof next === "string" ? next : undefined)
+}
+
+const STEP_LINK = "inline-flex items-center gap-1 text-sm font-medium text-gold-text hover:underline dark:text-gold"
+
+function StepAction({ row }: { row: OnboardingRow }) {
+  const link = row.link
+  if (!link) return null
+  if (link.kind === "here") {
+    return (
+      <Link href={link.path} className={STEP_LINK}>
+        Start<span className="sr-only">: {row.label}</span> <ArrowRightIcon aria-hidden className="size-3.5" />
+      </Link>
+    )
+  }
+  if (link.kind === "switch") {
+    return (
+      <form action={openCompany}>
+        <input type="hidden" name="company" value={link.workspaceId} />
+        <input type="hidden" name="next" value={link.path} />
+        <button type="submit" className={STEP_LINK}>
+          Switch and start<span className="sr-only">: {row.label} in {row.workspaceName}</span> <ArrowRightIcon aria-hidden className="size-3.5" />
+        </button>
+      </form>
+    )
+  }
+  return (
+    <a href={link.href} className={STEP_LINK}>
+      Open {row.appName}<span className="sr-only">: {row.label}</span> <ArrowUpRightIcon aria-hidden className="size-3.5" />
+    </a>
+  )
 }
 
 function ToneBadge({ tone }: { tone: Tone }) {
@@ -64,10 +95,49 @@ export default async function SuitePage({ searchParams }: { searchParams: Search
   const home = await loadSuiteHome(pickSuite(s, ctx.suite.groups), ctx.clientId)
   if (!home) redirect(HOME)
   const now = new Date()
+  const onboarding = onboardingRows(home)
 
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 pt-0 md:p-6 md:pt-0">
       <PageHeader title={home.label} description="Where each of your products stands, in one place. Each opens at its own address." />
+
+      {onboarding && (
+        <Card className="gap-0 py-0">
+          <CardHeader className="pt-5 pb-3">
+            <h2 className="text-sm font-medium">Get started</h2>
+            <CardDescription>Each product shows its summary here once it has your figures.</CardDescription>
+            <p className="text-xs font-medium text-muted-foreground">
+              {onboarding.done} of {onboarding.total} products set up
+            </p>
+          </CardHeader>
+          <CardContent className="p-0 pb-2">
+            <ul>
+              {onboarding.rows.map((r) => (
+                <li key={r.key} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-2.5">
+                  <span
+                    className={cn(
+                      "mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                      r.done ? "border-positive/40 text-positive" : "border-border text-muted-foreground",
+                    )}
+                  >
+                    {r.done ? <CheckCircle2Icon aria-hidden className="size-3" /> : <CircleIcon aria-hidden className="size-3" />}
+                    {r.done ? "Done" : "To do"}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block text-sm font-medium", r.done && "text-muted-foreground")}>{r.label}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {r.appName} · {r.workspaceName}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 shrink-0">
+                    <StepAction row={r} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {home.attention.length > 0 && (
         <Card className="gap-0 py-0">

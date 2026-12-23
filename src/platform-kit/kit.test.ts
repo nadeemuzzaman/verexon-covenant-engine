@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { buildSuiteHome, isSuiteKey, safePath, safeOrigin, updatedLabel } from "./suite-home"
 import { buildStatus, publishStatus, shortUsd } from "./status"
+import { FIRST_STEPS, suiteOnboarding } from "./onboarding"
+import { entitlementMode, planAnswer } from "./plan"
 
 const row = (o: Record<string, unknown>) => ({
   workspace_id: "w1", workspace_name: "Alpha Co", workspace_kind: "company", app_key: "cfo_suite", app_name: "CFO Suite",
@@ -79,5 +81,44 @@ describe("status", () => {
     expect(shortUsd(1234567)).toBe("$1.2m")
     expect(shortUsd(950000)).toBe("$950k")
     expect(shortUsd(-48200000)).toBe("-$48.2m")
+  })
+})
+
+
+describe("suite onboarding", () => {
+  const home = (headlines: (string | null)[]) =>
+    buildSuiteHome(
+      [
+        row({ headline: headlines[0] }),
+        row({ app_key: "covenant_engine", app_name: "Covenant Engine", base_url: "https://covenant.verexonconsultancy.com", headline: headlines[1] }),
+      ],
+      "founder", "cfo_suite", "cfo.verexonconsultancy.com",
+    )
+  it("lists each product's first step and marks published ones done", () => {
+    const o = suiteOnboarding(home(["Runway 14 months", null])!)
+    expect(o).toMatchObject({ done: 1, total: 2 })
+    expect(o?.steps[1]).toMatchObject({ appKey: "covenant_engine", done: false, href: "https://covenant.verexonconsultancy.com/facilities/new" })
+  })
+  it("disappears once every product has a summary", () => {
+    expect(suiteOnboarding(home(["a", "b"])!)).toBeNull()
+  })
+  it("every first step is a safe in-product path", () => {
+    for (const s of Object.values(FIRST_STEPS)) expect(safePath(s.path)).toBe(s.path)
+  })
+})
+
+describe("plan answer", () => {
+  it("obeys a real answer in both modes", () => {
+    expect(planAnswer(true, "closed")).toEqual({ kind: "entitled" })
+    expect(planAnswer(false, "open")).toEqual({ kind: "not_entitled" })
+  })
+  it("lets the user in on a failed lookup only in open mode", () => {
+    expect(planAnswer(null, "open")).toEqual({ kind: "unknown", letIn: true })
+    expect(planAnswer(null, "closed")).toEqual({ kind: "unknown", letIn: false })
+  })
+  it("reads the mode, defaulting to open", () => {
+    expect(entitlementMode(undefined)).toBe("open")
+    expect(entitlementMode(" CLOSED ")).toBe("closed")
+    expect(entitlementMode("anything")).toBe("open")
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { buildStatus } from "@/platform-kit/status"
-import { covenantStatusInput, pickSuite, type CovenantStatusSource } from "@/lib/suite-status"
+import { covenantStatusInput, onboardingRows, pickSuite, type CovenantStatusSource } from "@/lib/suite-status"
+import type { SuiteCard, SuiteHome } from "@/platform-kit/suite-home"
 import { groupBySuite, type SuiteProduct } from "@/lib/suite"
 
 const F1 = "11111111-1111-4111-8111-111111111111"
@@ -124,5 +125,55 @@ describe("pickSuite", () => {
     expect(pickSuite("assurance", groupBySuite([cov, p("war_room", "investor")]))).toBe("investor")
     expect(pickSuite(undefined, groupBySuite([cov, p("cfo_suite", "founder"), p("war_room", "investor")]))).toBe("founder")
     expect(pickSuite(undefined, [])).toBe("founder")
+  })
+})
+
+describe("onboardingRows", () => {
+  const W1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+  const W2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+  const card = (over: Partial<SuiteCard>): SuiteCard => ({
+    appKey: "covenant_engine",
+    appName: "Covenant Engine",
+    workspaceId: W1,
+    workspaceName: "Acme",
+    href: "https://covenant.verexonconsultancy.com",
+    current: false,
+    headline: null,
+    figures: [],
+    tone: null,
+    updatedAt: null,
+    ...over,
+  })
+  const home = (cards: SuiteCard[]): SuiteHome => ({ suite: "founder", label: "Founder suite", cards, attention: [] })
+
+  it("is null when every product has published a summary", () => {
+    expect(onboardingRows(home([card({ current: true, headline: "All covenants within limits" }), card({ appKey: "cfo_suite", appName: "CFO Suite", href: "https://cfo.verexonconsultancy.com", headline: "x" })]))).toBeNull()
+  })
+
+  it("opens this product's step in-app, switches company for another company, and links out for other products", () => {
+    const r = onboardingRows(
+      home([
+        card({ current: true }),
+        card({ workspaceId: W2, workspaceName: "Beta" }),
+        card({ appKey: "cfo_suite", appName: "CFO Suite", href: "https://cfo.verexonconsultancy.com", headline: "Cash $1.2m" }),
+        card({ appKey: "war_room", appName: "M&A War Room", href: "https://warroom.verexonconsultancy.com" }),
+      ]),
+    )!
+    expect(r.done).toBe(1)
+    expect(r.total).toBe(4)
+    expect(r.rows.map((x) => x.link)).toEqual([
+      { kind: "here", path: "/facilities/new" },
+      { kind: "switch", workspaceId: W2, path: "/facilities/new" },
+      null,
+      { kind: "away", href: "https://warroom.verexonconsultancy.com/deals" },
+    ])
+    expect(r.rows[1]).toMatchObject({ workspaceName: "Beta", label: "Add your first facility and its covenants", done: false })
+    expect(new Set(r.rows.map((x) => x.key)).size).toBe(4)
+  })
+
+  it("skips products the kit has no first step for, keeping rows paired with their cards", () => {
+    const r = onboardingRows(home([card({ appKey: "unknown_app", appName: "Other" }), card({ workspaceId: W2, workspaceName: "Beta" })]))!
+    expect(r.rows).toHaveLength(1)
+    expect(r.rows[0].link).toEqual({ kind: "switch", workspaceId: W2, path: "/facilities/new" })
   })
 })
