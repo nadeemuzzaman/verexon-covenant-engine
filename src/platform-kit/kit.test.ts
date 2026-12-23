@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { FALLBACK_ORIGINS, knownOriginOf, PRODUCT_ORIGINS, productOriginOf } from "./hosts"
-import { confirmPageHtml, readEmailLink, sameOriginPost } from "./email-link"
+import { CONFIRM_PAGE_HEADERS, confirmPageHtml, readEmailLink, sameOriginPost } from "./email-link"
 import { buildSuiteHome, isSuiteKey, safePath, safeOrigin, updatedLabel } from "./suite-home"
 import { buildStatus, publishStatus, shortUsd } from "./status"
 import { FIRST_STEPS, suiteOnboarding } from "./onboarding"
@@ -261,5 +261,9 @@ describe("emailed links (kit 1.9.0, audit SEC-01)", () => {
     expect(html).toContain('name="token_hash" value="abcdefghij"')
     expect(html).toContain("CFO &lt;Suite&gt;")
     expect(html).toContain("Reset your password")
+  })
+  it("serves the page with a referrer policy that keeps the POST's Origin", () => {
+    expect(CONFIRM_PAGE_HEADERS["referrer-policy"]).toBe("same-origin")
+    expect(Object.values(CONFIRM_PAGE_HEADERS)).not.toContain("no-referrer")
   })
 })

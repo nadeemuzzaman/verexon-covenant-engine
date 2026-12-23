@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
-import { confirmPageHtml, readEmailLink, sameOriginPost } from "@/platform-kit/email-link"
+import { CONFIRM_PAGE_HEADERS, confirmPageHtml, readEmailLink, sameOriginPost } from "@/platform-kit/email-link"
 
 // Landing point for Supabase email templates that use token_hash links
 // (sign-up confirmation, invite, recovery, email change). These work even when the
@@ -10,9 +10,7 @@ export async function GET(request: NextRequest) {
   const url = request.nextUrl
   const link = readEmailLink(url.searchParams)
   if (!link) return NextResponse.redirect(new URL("/sign-in?error=link", url.origin))
-  return new NextResponse(confirmPageHtml({ productName: "Covenant Engine", ...link, action: "/auth/confirm" }), {
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
-  })
+  return new NextResponse(confirmPageHtml({ productName: "Covenant Engine", ...link, action: "/auth/confirm" }), { headers: { ...CONFIRM_PAGE_HEADERS } })
 }
 
 export async function POST(request: NextRequest) {

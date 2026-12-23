@@ -34,6 +34,17 @@ const LABEL: Record<EmailLinkType, string> = {
   email: "Confirm your email",
 }
 
+/**
+ * Headers for the Continue page. The referrer policy must not be "no-referrer": under it the
+ * browser sends "Origin: null" on the form's POST and sameOriginPost refuses every real link
+ * (found by the PE thread, 24 Dec). "same-origin" keeps the token out of other sites' logs.
+ */
+export const CONFIRM_PAGE_HEADERS: Readonly<Record<string, string>> = {
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "no-store",
+  "referrer-policy": "same-origin",
+}
+
 /** A self-contained page (no script) whose button posts the link back to the product. */
 export function confirmPageHtml(opts: { productName: string; tokenHash: string; type: EmailLinkType; action: string }): string {
   const title = `${LABEL[opts.type]} | ${opts.productName}`
