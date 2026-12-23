@@ -15,7 +15,7 @@ Checklist: product-principles.md, "Security against AI-assisted attackers" and "
 | Spreadsheet formula injection on export | Not applicable: the only download is a fixed template with no client data |
 | Secrets in client bundle | Pass: only the Supabase URL and anon key are public, by design |
 | Source maps | Pass: not served in production (Next default) |
-| Core logic server-side | Pass: covenant engine, forecasts, EBITDA bridge and certificates run on the server; the browser gets results |
+| Core logic server-side | Pass (enforced 23 Dec, audit CFO-06): every covenant engine module (`src/lib/covenants/` metrics, engine, EBITDA bridge, periods, obligations, watchlist, PIK, forecast, deadlines, maturity, data quality, parser, template) imports `server-only`, so a build fails if a browser component imports one. Forms import only `*-labels.ts` modules (names, units, option lists); the covenant form gets its display text as a prop from the server page. `tests/bundle-guard.test.ts` (`pnpm build && pnpm test:bundle`) fails if any long literal of a server-only module is in `.next/static/chunks`. Before: 32 of 64 metric-definition literals, 11 of 22 EBITDA, 5 of 7 period and 4 of 4 obligation literals were in the browser build; after: none |
 | Lender access | Pass: a lender sees only certificates sent to them, through definer functions that check the invitation |
 | Audit trail | Pass: database triggers write every change to `cov.cov_activity`; it cannot be skipped from the app |
 | Backups | Partial: manual copies in `cov_backup` before each migration; daily backups need Supabase Pro (first paid step) |
