@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
+import { conversionIssue, parseBooksCurrency, rateText, toUsd } from "@/lib/covenants/cfo-currency"
 import { METRICS } from "@/lib/covenants/metrics"
 import { checkPeriod, requiredFields } from "@/lib/covenants/data-quality"
 import { parseCsv, parseInputSheet, type Cell, type ParsedPeriod } from "@/lib/covenants/parse"
@@ -478,6 +479,12 @@ export async function importFromCfoSuiteAction(_prev: ActionResult | undefined, 
   if (error) return { ok: false, message: dbMessage(error) }
   const rows = (data ?? []) as Record<string, unknown>[]
   if (rows.length === 0) return { ok: false, message: "No CFO Suite periods found for this workspace." }
+  // CFO Suite keeps figures in its books currency; Covenant Engine works in US dollars.
+  const cur = await s.db.rpc("cov_cfo_books_currency")
+  if (cur.error) return { ok: false, message: "CFO Suite's books currency couldn't be checked, so nothing was imported. Try again shortly." }
+  const books = parseBooksCurrency(cur.data)
+  if (!books.ok) return { ok: false, message: books.message }
+  const converted = conversionIssue(books)
   const parsed: ParsedPeriod[] = []
   const skipped: string[] = []
   const extra = new Map<string, DataIssue[]>()
@@ -506,13 +513,14 @@ export async function importFromCfoSuiteAction(_prev: ActionResult | undefined, 
       issues.push({ code: "cfo_balance_sheet_difference", severity: "warning", message: `In CFO Suite, ${r.period_label}'s balance sheet doesn't balance (difference ${diff.toLocaleString("en-US")}).`, fix: "Fix the trial balance in CFO Suite, then import again." })
     }
     issues.push({ code: "cfo_tax_is_charge", severity: "info", field: "taxes_paid", message: "Taxes come from CFO Suite's income tax charge, not cash tax paid.", fix: "Replace with cash tax paid if a covenant uses it and the two differ." })
+    if (converted) issues.push(converted)
     extra.set(`${end}|${months}`, issues)
     parsed.push({
       periodEnd: end,
       periodMonths: months as 1 | 3 | 6 | 12,
       isProjection: false,
       column: String(r.period_label),
-      values: {
+      values: toUsd({
         revenue: num(r.revenue),
         ebitda: num(r.ebitda),
         interest_expense: abs(r.interest_expense),
@@ -524,12 +532,14 @@ export async function importFromCfoSuiteAction(_prev: ActionResult | undefined, 
         current_assets: num(r.total_current_assets),
         current_liabilities: num(r.total_current_liabilities),
         total_equity: num(r.total_equity),
-      },
+      }, books),
     })
   }
   if (parsed.length === 0) return { ok: false, message: "None of the CFO Suite periods could be used.", details: skipped }
-  const res = await storeParsed(s, borrowerId, parsed, "cfo_suite", "CFO Suite validated statements", fd.get("replace") === "on", extra)
+  const detail = books.currency === "USD" ? "CFO Suite validated statements" : `CFO Suite validated statements, converted from ${books.currency} (${rateText(books)})`
+  const res = await storeParsed(s, borrowerId, parsed, "cfo_suite", detail, fd.get("replace") === "on", extra)
   const notes = [
+    ...(books.currency === "USD" || !res.ok ? [] : [`Converted from ${books.currency} to US dollars at ${rateText(books)}. The rate is noted on each period.`]),
     "Interest, capex and principal are taken as positive outflows. Principal is CFO Suite's actual repayment; replace it with scheduled principal if your agreement tests scheduled amounts.",
     ...skipped.map((x) => `Not imported: ${x}`),
   ]
