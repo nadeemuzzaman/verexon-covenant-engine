@@ -1,5 +1,7 @@
 "use client"
 
+import { PIK_COMPOUNDING_LABEL } from "@/lib/covenants/pik"
+
 import { useFormSubmit } from "@/hooks/use-form-submit"
 import { fmtDate } from "@/lib/covenants/format"
 import { useActionState, useState } from "react"
@@ -115,6 +117,16 @@ export function FacilityForm({ facility, borrowers, perspective }: { facility?: 
         </Field>
         <Field label="Maturity" htmlFor="f-maturity">
           <Input id="f-maturity" name="maturity_date" type="date" defaultValue={facility?.maturityDate ?? ""} />
+        </Field>
+        <Field label="Payment-in-kind interest (% a year)" htmlFor="f-pik" hint="Interest added to the amount owed instead of paid in cash. Leave blank if none.">
+          <Input id="f-pik" name="pik_rate_pct" inputMode="decimal" defaultValue={facility?.pikRatePct ?? ""} placeholder="e.g. 4" />
+        </Field>
+        <Field label="Payment-in-kind added" htmlFor="f-pik-comp">
+          <select id="f-pik-comp" name="pik_compounding" className={selectCls} defaultValue={facility?.pikCompounding ?? "quarterly"}>
+            {Object.entries(PIK_COMPOUNDING_LABEL).map(([k, v]) => (
+              <option key={k} value={k}>{v.charAt(0).toUpperCase() + v.slice(1)}</option>
+            ))}
+          </select>
         </Field>
         <Field label="Status" htmlFor="f-status">
           <select id="f-status" name="status" className={selectCls} defaultValue={facility?.status ?? "active"}>
