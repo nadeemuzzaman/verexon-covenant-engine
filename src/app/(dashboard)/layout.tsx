@@ -4,6 +4,8 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { CommandPalette } from "@/components/command-palette"
 import { DynamicBreadcrumb } from "@/components/dynamic-breadcrumb"
 import { FormatProvider } from "@/components/providers/format-provider"
+import { DisplayCurrencyNote } from "@/components/display-currency-note"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import { Separator } from "@/components/ui/separator"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { requireUser } from "@/lib/supabase/auth"
@@ -27,6 +29,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const displayName = ctx.profile.fullName || user.email?.split("@")[0] || "You"
   const title = productTitle(ctx)
+  const display = await getDisplayCurrency()
 
   return (
     <SidebarProvider>
@@ -54,7 +57,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
         </header>
         <CommandPalette perspective={ctx.perspective} />
-        <FormatProvider prefs={normalizePrefs({ units: ctx.displayUnits })}>
+        <FormatProvider prefs={normalizePrefs({ units: ctx.displayUnits, ...display })}>
+          <DisplayCurrencyNote display={display} />
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         </FormatProvider>
       </SidebarInset>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: "Borrowers" }
 export default async function BorrowersPage() {
   const data = await getWorkspaceData()
   if (!data) redirect("/pending")
-  const money = makeMoneyFormatters({ units: data.ctx.displayUnits })
+  const money = makeMoneyFormatters({ units: data.ctx.displayUnits, ...(await getDisplayCurrency()) })
   const lender = data.ctx.perspective === "lender"
   const manage = canManage(data.ctx)
   return (

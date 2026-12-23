@@ -35,6 +35,7 @@ import {
   type SettingsFormState,
 } from "@/app/(dashboard)/settings/actions"
 import { UNIT_OPTIONS, makeMoneyFormatters, type DisplayUnits } from "@/lib/format-prefs"
+import { CURRENCIES } from "@/lib/currencies"
 import { cn } from "@/lib/utils"
 import { APPEARANCE_KEY, applyAppearance, parseAppearance, type Appearance, type Density, type ReduceMotion } from "@/lib/appearance"
 
@@ -47,6 +48,9 @@ type WorkspaceInfo = {
   company: string
   canEdit: boolean
   units: DisplayUnits
+  /** Saved display currency and its factor from US dollars today. */
+  displayCurrency: string
+  displayFactor: number
   fiscalYearEndMonth: number
   perspective: "borrower" | "lender"
   watchBufferPct: number | null
@@ -250,7 +254,9 @@ function WorkspaceTab({ workspace, appDefaults }: { workspace: WorkspaceInfo; ap
   const [state, action, pending] = useActionState(updateWorkspaceSettingsAction, undefined)
   const [formRef, onSubmit] = useFormSubmit(action, state)
   const [units, setUnits] = useState<DisplayUnits>(workspace.units)
-  const preview = makeMoneyFormatters({ units })
+  const [currency, setCurrency] = useState<string>(workspace.displayCurrency)
+  const savedCurrency = currency === workspace.displayCurrency
+  const preview = makeMoneyFormatters(savedCurrency ? { units, currency, factor: workspace.displayFactor } : { units })
   const ro = !workspace.canEdit
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
@@ -271,6 +277,19 @@ function WorkspaceTab({ workspace, appDefaults }: { workspace: WorkspaceInfo; ap
               <span className="text-muted-foreground">Reporting currency</span>
               <span className="font-medium">US dollar ($)</span>
             </div>
+            <Field
+              label="Show figures in"
+              htmlFor="displayCurrency"
+              hint="Converted from US dollars at the latest daily rate, shown on every page. Tests and certificates stay in US dollars. Shared with CFO Suite."
+            >
+              <select id="displayCurrency" name="displayCurrency" className={selectCls} value={currency} onChange={(e) => setCurrency(e.target.value)} disabled={ro}>
+                {CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
+              </select>
+            </Field>
             <Field label="Figures in tables" htmlFor="units" hint={UNIT_OPTIONS.find((u) => u.value === units)?.hint}>
               <select id="units" name="units" className={selectCls} value={units} onChange={(e) => setUnits(e.target.value as DisplayUnits)} disabled={ro}>
                 {UNIT_OPTIONS.map((u) => (
@@ -294,7 +313,7 @@ function WorkspaceTab({ workspace, appDefaults }: { workspace: WorkspaceInfo; ap
               <span className="font-medium tabular-nums">{preview.fmtCurrency(1234567)}</span>
               <span className="text-muted-foreground"> in tables, </span>
               <span className="font-medium tabular-nums">{preview.fmtCurrencyCompact(1234567)}</span>
-              <span className="text-muted-foreground"> in summaries</span>
+              <span className="text-muted-foreground"> in summaries{savedCurrency ? "" : ". The new currency shows after you save."}</span>
             </div>
           </CardContent>
         </Card>

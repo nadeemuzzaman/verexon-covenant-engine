@@ -1,5 +1,6 @@
-// Money formatting. Every Verexon product reports in US dollars ($); each
-// workspace chooses only the display scale (full figures, thousands, millions). Pure functions, safe on the server and in the browser. Client
+// Money formatting. Covenant Engine keeps, tests and certifies figures in US
+// dollars; each workspace chooses a display scale (full figures, thousands,
+// millions) and may show figures in its display currency at one rate (P18). Pure functions, safe on the server and in the browser. Client
 // components get a ready-made set through useMoney() (FormatProvider), so one
 // tenant's settings can never bleed into another's server render.
 
@@ -7,9 +8,14 @@ import { NOT_MEANINGFUL } from "@/lib/financial-format"
 
 export type DisplayUnits = "auto" | "full" | "thousands" | "millions"
 
-export type FormatPrefs = { currency: string; units: DisplayUnits }
+export type FormatPrefs = {
+  currency: string
+  units: DisplayUnits
+  /** Multiply a US-dollar figure by this to show it in `currency` (1 for USD). */
+  factor?: number
+}
 
-export const DEFAULT_FORMAT_PREFS: FormatPrefs = { currency: "USD", units: "auto" }
+export const DEFAULT_FORMAT_PREFS: FormatPrefs = { currency: "USD", units: "auto", factor: 1 }
 
 export const UNIT_OPTIONS: { value: DisplayUnits; label: string; hint: string }[] = [
   { value: "auto", label: "Automatic", hint: "Full figures in statements, short form (1.2M) in summaries" },
@@ -23,10 +29,17 @@ const ok = (n: number | null | undefined): n is number => typeof n === "number" 
 /** The single reporting currency across all Verexon products. */
 export const REPORTING_CURRENCY = "USD"
 
+/**
+ * Figures are kept in US dollars. A display currency other than USD is used
+ * only with a positive conversion factor; anything else falls back to USD.
+ */
 export function normalizePrefs(p: Partial<FormatPrefs> | null | undefined): FormatPrefs {
-  const currency = REPORTING_CURRENCY
   const units = p?.units && ["auto", "full", "thousands", "millions"].includes(p.units) ? p.units : "auto"
-  return { currency, units }
+  const factor = typeof p?.factor === "number" && Number.isFinite(p.factor) && p.factor > 0 ? p.factor : null
+  if (p?.currency && /^[A-Z]{3}$/.test(p.currency) && p.currency !== REPORTING_CURRENCY && factor !== null) {
+    return { currency: p.currency, units, factor }
+  }
+  return { currency: REPORTING_CURRENCY, units, factor: 1 }
 }
 
 function symbolFor(currency: string): { symbol: string; before: boolean } {
@@ -58,10 +71,12 @@ export type MoneyFormatters = {
 export function makeMoneyFormatters(input?: Partial<FormatPrefs> | null): MoneyFormatters {
   const prefs = normalizePrefs(input)
   const { symbol, before } = symbolFor(prefs.currency)
+  const k = prefs.factor ?? 1
   const wrap = (sign: string, body: string) => (before ? `${sign}${symbol}${body}` : `${sign}${body} ${symbol.trim()}`)
 
-  const compact = (n: number | null | undefined): string => {
-    if (!ok(n)) return NOT_MEANINGFUL
+  const compact = (raw: number | null | undefined): string => {
+    if (!ok(raw)) return NOT_MEANINGFUL
+    const n = raw * k
     const abs = Math.abs(n)
     const sign = n < 0 ? "-" : ""
     if (abs >= 1e9) return wrap(sign, `${(abs / 1e9).toFixed(2)}B`)
@@ -70,8 +85,9 @@ export function makeMoneyFormatters(input?: Partial<FormatPrefs> | null): MoneyF
     return wrap(sign, abs.toFixed(0))
   }
 
-  const full = (n: number | null | undefined): string => {
-    if (!ok(n)) return NOT_MEANINGFUL
+  const full = (raw: number | null | undefined): string => {
+    if (!ok(raw)) return NOT_MEANINGFUL
+    const n = raw * k
     const sign = n < 0 ? "-" : ""
     const abs = Math.abs(n)
     if (prefs.units === "thousands") return wrap(sign, `${(abs / 1e3).toLocaleString("en-US", { maximumFractionDigits: 0 })}K`)
@@ -79,8 +95,9 @@ export function makeMoneyFormatters(input?: Partial<FormatPrefs> | null): MoneyF
     return wrap(sign, Math.round(abs).toLocaleString("en-US"))
   }
 
-  const axis = (n: number): string => {
-    if (!Number.isFinite(n)) return ""
+  const axis = (raw: number): string => {
+    if (!Number.isFinite(raw)) return ""
+    const n = raw * k
     const abs = Math.abs(n)
     const sign = n < 0 ? "-" : ""
     if (abs >= 1e9) return wrap(sign, `${(abs / 1e9).toFixed(1)}B`)

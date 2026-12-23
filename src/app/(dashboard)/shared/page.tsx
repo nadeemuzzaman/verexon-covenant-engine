@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getDisplayCurrency } from "@/lib/display-currency"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -33,7 +34,7 @@ export default async function SharedPage() {
   const invitations = ((inv?.data ?? []) as Invitation[]) ?? []
   const facilities = ((ov?.data ?? []) as SharedFacility[]) ?? []
   const loadError = inv?.error ?? ov?.error
-  const money = makeMoneyFormatters({ units: ctx.displayUnits })
+  const money = makeMoneyFormatters({ units: ctx.displayUnits, ...(await getDisplayCurrency()) })
   const waiting = facilities.flatMap((f) => f.certificates.filter((c) => c.lender_status === "pending" && c.status === "approved")).length
 
   return (
