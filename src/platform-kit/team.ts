@@ -31,10 +31,22 @@ export function firmCan(role: unknown, action: FirmAction): boolean {
 
 /**
  * Maker-checker: an approval counts only from an approver (or owner/admin) who is
- * not the person who made the change being approved.
+ * not the person who made the change being approved. Fails closed: with no recorded
+ * maker nobody may approve (audit PLAT-12). The database enforces the same rule
+ * (platform_0014, platform.enforce_maker_checker); this check only decides what the
+ * screen offers.
  */
-export function canApproveChange(role: unknown, approverId: string, makerId: string | null | undefined): boolean {
-  return firmCan(role, "approve") && !!approverId && approverId !== makerId
+export function canApproveChange(role: unknown, approverId: string | null | undefined, makerId: string | null | undefined): boolean {
+  return firmCan(role, "approve") && !!approverId && !!makerId && approverId !== makerId
+}
+
+/** Why an approval is refused, in plain words, or null when it may go ahead. */
+export function approvalRefusal(role: unknown, approverId: string | null | undefined, makerId: string | null | undefined): string | null {
+  if (!approverId) return "Sign in again to approve."
+  if (!firmCan(role, "approve")) return "Your role can't approve. Ask an approver, an admin or the owner."
+  if (!makerId) return "This record has no preparer on file, so it can't be approved. Save it again first."
+  if (approverId === makerId) return "You prepared this, so someone else has to approve it."
+  return null
 }
 
 /** Plain label for screens and the team list. */

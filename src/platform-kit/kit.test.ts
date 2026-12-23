@@ -3,7 +3,7 @@ import { buildSuiteHome, isSuiteKey, safePath, safeOrigin, updatedLabel } from "
 import { buildStatus, publishStatus, shortUsd } from "./status"
 import { FIRST_STEPS, suiteOnboarding } from "./onboarding"
 import { entitlementMode, planAnswer } from "./plan"
-import { asFirmRole, canApproveChange, firmCan, firmRoleLabel, invitableRoles } from "./team"
+import { approvalRefusal, asFirmRole, canApproveChange, firmCan, firmRoleLabel, invitableRoles } from "./team"
 import { portfolioWatch, STALE_DAYS } from "./portfolio"
 import { inputProblem, leakedStrings, roundDeep, runCompute, shapeResult } from "./compute"
 
@@ -149,6 +149,17 @@ describe("firm team roles", () => {
     expect(canApproveChange("approver", "u1", "u1")).toBe(false)
     expect(canApproveChange("editor", "u2", "u1")).toBe(false)
     expect(canApproveChange("owner", "", "u1")).toBe(false)
+    expect(canApproveChange("owner", "u2", undefined)).toBe(false)
+    expect(canApproveChange("owner", "u2", "")).toBe(false)
+    expect(canApproveChange("approver", null, "u1")).toBe(false)
+  })
+
+  it("says why an approval is refused (audit PLAT-12)", () => {
+    expect(approvalRefusal("approver", "u2", "u1")).toBeNull()
+    expect(approvalRefusal("approver", "u1", "u1")).toMatch(/someone else/)
+    expect(approvalRefusal("editor", "u2", "u1")).toMatch(/role can't approve/)
+    expect(approvalRefusal("owner", "u2", null)).toMatch(/no preparer/)
+    expect(approvalRefusal("owner", "", "u1")).toMatch(/Sign in/)
   })
   it("lets only the owner hand out admin", () => {
     expect(invitableRoles("owner")).toContain("admin")
