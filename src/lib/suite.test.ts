@@ -30,9 +30,11 @@ describe("buildSuiteNav", () => {
 })
 
 describe("safeProductUrl", () => {
-  it("keeps only https Verexon or Vercel origins", () => {
+  it("keeps only the four product addresses (kit hosts.ts)", () => {
     expect(safeProductUrl("https://cfo.verexonconsultancy.com/x")).toBe("https://cfo.verexonconsultancy.com")
-    expect(safeProductUrl("https://verexon-cfo-suite.vercel.app")).toBe("https://verexon-cfo-suite.vercel.app")
+    expect(safeProductUrl("https://verexon-cfo-suite.vercel.app")).toBeNull()
+    expect(safeProductUrl("https://anyone.vercel.app")).toBeNull()
+    expect(safeProductUrl("https://other.verexonconsultancy.com")).toBeNull()
     expect(safeProductUrl("https://verexonconsultancy.com.evil.io")).toBeNull()
     expect(safeProductUrl("javascript:alert(1)")).toBeNull()
   })

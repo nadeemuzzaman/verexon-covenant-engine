@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { FALLBACK_ORIGINS, knownOriginOf, PRODUCT_ORIGINS, productOriginOf } from "./hosts"
 import { buildSuiteHome, isSuiteKey, safePath, safeOrigin, updatedLabel } from "./suite-home"
 import { buildStatus, publishStatus, shortUsd } from "./status"
 import { FIRST_STEPS, suiteOnboarding } from "./onboarding"
@@ -217,5 +218,23 @@ describe("server compute (anti-cloning)", () => {
     const mod = 'const a = "Debt and fees exceed the sale price, so shareholders receive nothing."; const b = "short"'
     expect(leakedStrings(mod, "x Debt and fees exceed the sale price, so shareholders receive nothing. y")).toHaveLength(1)
     expect(leakedStrings(mod, "nothing here")).toEqual([])
+  })
+})
+
+
+describe("product addresses (kit 1.8.0)", () => {
+  it("accepts only the four product addresses for redirects", () => {
+    expect(productOriginOf("https://pe.verexonconsultancy.com/portfolio")).toBe("https://pe.verexonconsultancy.com")
+    expect(productOriginOf("https://evil.verexonconsultancy.com")).toBeNull()
+    expect(productOriginOf("https://verexon-war-room.vercel.app")).toBeNull()
+    expect(productOriginOf("http://cfo.verexonconsultancy.com")).toBeNull()
+    expect(productOriginOf("https://user:pw@cfo.verexonconsultancy.com")).toBeNull()
+    expect(productOriginOf(42)).toBeNull()
+  })
+  it("accepts the products' own Vercel addresses for links, and no other Vercel address", () => {
+    expect(knownOriginOf("https://verexon-war-room.vercel.app/x")).toBe("https://verexon-war-room.vercel.app")
+    expect(knownOriginOf("https://someone-else.vercel.app")).toBeNull()
+    expect(PRODUCT_ORIGINS).toHaveLength(4)
+    expect(FALLBACK_ORIGINS.every((o) => o.endsWith(".vercel.app"))).toBe(true)
   })
 })

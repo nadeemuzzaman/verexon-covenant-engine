@@ -6,7 +6,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { isEmailAllowed } from "@/lib/auth/config"
 import { isPwnedPassword, PWNED_MESSAGE } from "@/lib/auth/pwned"
 import { clientIp, minutes, rateBlocked, rateHit } from "@/lib/rate-limit"
-import { issueSignupTicket, refusedBySignupGuard, SIGNUP_GUARD_MESSAGE } from "@/lib/auth/signup-ticket"
+import { refusedBySignupGuard, signupProof, SIGNUP_GUARD_MESSAGE } from "@/lib/auth/signup-ticket"
+import { TURNSTILE_MESSAGE, verifyTurnstile } from "@/lib/auth/turnstile"
 
 export type AuthFormState =
   | { error?: string; success?: string; unconfirmedEmail?: string; values?: Record<string, string> }
@@ -89,12 +90,12 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
     return { error: "Too many sign-ups from this connection. Try again in an hour.", values }
   }
   const origin = await siteOrigin()
-  await issueSignupTicket(email, "covenant_engine")
+  if (!(await verifyTurnstile(formData.get("cf-turnstile-response"), await clientIp()))) return { error: TURNSTILE_MESSAGE, values }
   const { error } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      data: { full_name: fullName, company, app: "covenant_engine" },
+      data: { full_name: fullName, company, app: "covenant_engine", ...signupProof(email, "covenant_engine") },
       emailRedirectTo: `${origin}/auth/callback?next=/dashboard`,
     },
   })

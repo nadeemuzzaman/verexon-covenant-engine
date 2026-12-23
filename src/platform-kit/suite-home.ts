@@ -8,6 +8,8 @@
  * database. Each product keeps its own name and address; the suite home only links.
  */
 
+import { knownOriginOf } from "./hosts"
+
 export type Tone = "ok" | "watch" | "act"
 export type SuiteKey = "founder" | "investor" | "assurance"
 
@@ -63,16 +65,9 @@ export function isSuiteKey(v: unknown): v is SuiteKey {
   return v === "founder" || v === "investor" || v === "assurance"
 }
 
-/** Only https origins on a Verexon or Vercel host, so a bad row can't send a user elsewhere. */
+/** Only the products' own addresses (kit hosts.ts), so a bad row can't send a user elsewhere. */
 export function safeOrigin(raw: unknown): string | null {
-  try {
-    const u = new URL(text(raw))
-    if (u.protocol !== "https:") return null
-    if (!/(^|\.)verexonconsultancy\.com$/.test(u.hostname) && !/\.vercel\.app$/.test(u.hostname)) return null
-    return u.origin
-  } catch {
-    return null
-  }
+  return knownOriginOf(raw)
 }
 
 /** Same rule as the database: one leading slash, no scheme, no //, no backslash, no "..". */

@@ -4,6 +4,8 @@
  * Each product keeps its own name and address; this only links between them.
  */
 
+import { productOriginOf } from "@/platform-kit/hosts"
+
 export interface SuiteProduct {
   key: string
   name: string
@@ -46,16 +48,9 @@ type Row = Record<string, unknown>
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? (v.filter((r) => r && typeof r === "object") as Row[]) : [])
 const text = (v: unknown): string => (typeof v === "string" ? v : "")
 
-/** Only https addresses on a Verexon or Vercel host are linked, so a bad row can't send a user elsewhere. */
+/** Only the products' own addresses (kit hosts.ts), so a bad row can't send a user elsewhere. */
 export function safeProductUrl(raw: unknown): string | null {
-  try {
-    const u = new URL(text(raw))
-    if (u.protocol !== "https:") return null
-    if (!/(^|\.)verexonconsultancy\.com$/.test(u.hostname) && !/\.vercel\.app$/.test(u.hostname)) return null
-    return u.origin
-  } catch {
-    return null
-  }
+  return productOriginOf(raw)
 }
 
 /**

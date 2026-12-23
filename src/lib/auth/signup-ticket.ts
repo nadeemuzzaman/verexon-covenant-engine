@@ -1,35 +1,30 @@
-import { createClient } from "@supabase/supabase-js"
+// Reads a secret: server code only (a build-time "server-only" import needs a new package here).
+if (typeof window !== "undefined") throw new Error("signup-ticket is server-only")
+import { createHmac } from "node:crypto"
 
 /**
- * Sign-up ticket (platform_0015, audit PLAT-07). After this product's own checks pass,
- * the server records a one-time ticket for the email; Supabase Auth's "before user
- * created" hook then makes the account only when a fresh ticket is there, so a direct
- * call to Supabase Auth with the public key can't skip the checks. Needs the service
- * key. Returns false when no ticket could be issued; the sign-up still goes ahead and
- * is refused only once the hook is switched on.
+ * Sign-up guard (platform_0015, audit PLAT-07). After this product's own checks pass,
+ * the server signs the sign-up: an HMAC-SHA256 of the email, the product and a
+ * 15-minute expiry, made with SIGNUP_GUARD_SECRET (a sign-up secret that can do
+ * nothing else; no database key is needed). The fields go into the sign-up's profile
+ * data; Supabase Auth's "before user created" hook makes the account only when the
+ * signature is right and fresh, then the database removes them from the profile.
+ * Without the secret this returns no fields; the sign-up still goes ahead and is
+ * refused only once the hook is switched on.
  */
-export async function issueSignupTicket(email: string, app: string): Promise<boolean> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  if (!url || !key) {
-    console.warn(`[signup] no service key, so no sign-up ticket for ${app}`)
-    return false
+export function signupProof(email: string, app: string, now: number = Date.now()): { signup_proof?: string; signup_exp?: string } {
+  const hex = process.env.SIGNUP_GUARD_SECRET?.trim()
+  if (!hex || !/^[0-9a-f]{64}$/i.test(hex)) {
+    console.warn(`[signup] SIGNUP_GUARD_SECRET is not set, so the ${app} sign-up is not signed`)
+    return {}
   }
-  try {
-    const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
-    const { error } = await admin.schema("platform").rpc("issue_signup_ticket", { p_email: email, p_app: app })
-    if (error) {
-      console.error("[signup] ticket failed:", error.message)
-      return false
-    }
-    return true
-  } catch (e) {
-    console.error("[signup] ticket failed:", e instanceof Error ? e.message : e)
-    return false
-  }
+  const exp = String(Math.floor(now / 1000) + 15 * 60)
+  const message = `${email.trim().toLowerCase()}|${app}|${exp}`
+  const signup_proof = createHmac("sha256", Buffer.from(hex, "hex")).update(message, "utf8").digest("hex")
+  return { signup_proof, signup_exp: exp }
 }
 
-/** True when Supabase Auth refused the account in the sign-up hook (no fresh ticket). */
+/** True when Supabase Auth refused the account in the sign-up hook (no valid signature). */
 export function refusedBySignupGuard(error: { status?: number } | null | undefined): boolean {
   return !!error && error.status === 403
 }
