@@ -14,7 +14,7 @@ import "server-only"
 import { ebitdaBridge, nettableCash, testDateClaims } from "./ebitda"
 import { fieldLabel, ltm, monthIndex, pointBalance, readableDate, selectLtmPeriods } from "./periods"
 import { METRIC_LABELS, type MetricFormHint, type MetricLabel } from "./metrics-labels"
-import type { LeaseBasis, BalanceField, Component, EbitdaDefinition, FinancialPeriod, FlowField, MetricKey } from "./types"
+import type { DeemedEbitda, LeaseBasis, BalanceField, Component, EbitdaDefinition, FinancialPeriod, FlowField, MetricKey } from "./types"
 
 export type { MetricFormHint, MetricKind } from "./metrics-labels"
 
@@ -242,8 +242,30 @@ function finish(partial: Partial<MetricComputation>): MetricComputation {
   }
 }
 
+type DeemedApplied = { period: FinancialPeriod; entry: DeemedEbitda; reported: number | null | undefined; droppedAdjustments: number }
+
+/**
+ * Replaces the EBITDA of each three-month period the agreement fixes (COV-42)
+ * with the deemed figure. The deemed figure is that quarter's whole EBITDA, so
+ * the quarter's own adjustments drop out; it is not an add-back, so no cap
+ * applies to it, and it is part of the cap base.
+ */
+export function applyDeemedEbitda(periods: FinancialPeriod[], schedule: DeemedEbitda[] | undefined): { periods: FinancialPeriod[]; applied: DeemedApplied[] } {
+  if (!schedule?.length) return { periods, applied: [] }
+  const applied: DeemedApplied[] = []
+  const out = periods.map((p) => {
+    const entry = p.periodMonths === 3 ? schedule.find((d) => d.periodEnd === p.periodEnd) : undefined
+    if (!entry) return p
+    applied.push({ period: p, entry, reported: p.values.ebitda, droppedAdjustments: (p.adjustments ?? []).length + (p.values.ebitda_addbacks ? 1 : 0) })
+    return { ...p, values: { ...p.values, ebitda: entry.amount, ebitda_addbacks: null }, adjustments: [] }
+  })
+  return { periods: out, applied }
+}
+
 /** Computes one covenant metric at a test date from the borrower's periods. */
-export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
+export function computeMetric(def: MetricDef, input: Ctx): MetricComputation {
+  const deemed = def.flows.includes("ebitda") ? applyDeemedEbitda(input.periods, input.definition?.deemedEbitda) : { periods: input.periods, applied: [] as DeemedApplied[] }
+  const ctx: Ctx = deemed.applied.length ? { ...input, periods: deemed.periods } : input
   const notes: string[] = []
   const components: Component[] = []
   const used = new Map<string, FinancialPeriod>()
@@ -330,6 +352,23 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
     const bridge = ebitdaBridge(chosen, flows.ebitda ?? 0, ctx.definition, { testDateAdjustments: testDateClaims(ctx.periods, chosen, ctx.testDate), scale: ann?.scope === "all" ? ann.factor : 1 })
     components.push(...bridge.components)
     notes.push(...bridge.notes)
+    // COV-42: deemed EBITDA for pre-closing quarters inside these twelve months.
+    const inLtm = deemed.applied.filter((d) => chosen.some((p) => p.id === d.period.id))
+    if (inLtm.length) {
+      const first = components.find((c) => c.label === "LTM EBITDA (reported)")
+      if (first) first.label = `LTM EBITDA (reported, with the EBITDA the agreement fixes for ${inLtm.length} quarter${inLtm.length === 1 ? "" : "s"} before closing)`
+      for (const d of inLtm) {
+        const was = typeof d.reported === "number" && Number.isFinite(d.reported) ? `$${Math.round(d.reported).toLocaleString("en-US")} reported` : "no reported figure"
+        const ref = d.entry.reference ? ` (${d.entry.reference})` : ctx.definition?.clauseReference ? ` (${ctx.definition.clauseReference})` : ""
+        notes.push(`EBITDA for the quarter to ${readableDate(d.entry.periodEnd)} is the $${Math.round(d.entry.amount).toLocaleString("en-US")} the agreement fixes${ref}, in place of ${was}. Being a fixed figure, not an add-back, it is outside the add-back caps${d.droppedAdjustments ? "; that quarter's own adjustments are left out" : ""}.`)
+      }
+    }
+    const testIdx = monthIndex(ctx.testDate)
+    for (const e of input.definition?.deemedEbitda ?? []) {
+      const idx = monthIndex(e.periodEnd)
+      if (idx > testIdx || idx <= testIdx - 12 || deemed.applied.some((d) => d.entry === e)) continue
+      notes.push(`The EBITDA the agreement fixes for the quarter to ${readableDate(e.periodEnd)} isn't applied: no three-month period ending on that date is stored. Enter that quarter as one three-month period.`)
+    }
     ebitda = bridge.reported + bridge.adjustments
     for (const d of ctx.deemedEbitda ?? []) {
       if (!Number.isFinite(d.amount) || d.amount === 0) continue

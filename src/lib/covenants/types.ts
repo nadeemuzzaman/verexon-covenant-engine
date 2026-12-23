@@ -119,7 +119,16 @@ export type EbitdaDefinition = {
   categoryRules: Partial<Record<AdjustmentCategory, CategoryRule>>
   /** Most cash that may be netted against debt in net leverage. */
   cashNettingCap: number | null
+  /**
+   * EBITDA the agreement fixes for quarters before closing (COV-42): each figure
+   * replaces that quarter's EBITDA and its adjustments, is not an add-back (no cap
+   * applies to it) and is part of the cap base. Missing or empty: none.
+   */
+  deemedEbitda?: DeemedEbitda[]
 }
+
+/** A quarter's EBITDA as the agreement fixes it, with the clause or schedule. */
+export type DeemedEbitda = { periodEnd: string; amount: number; reference: string | null }
 
 export type StepDown = { effectiveFrom: string; threshold: number }
 

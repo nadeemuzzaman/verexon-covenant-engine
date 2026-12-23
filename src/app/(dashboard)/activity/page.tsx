@@ -44,7 +44,7 @@ const FIELD_LABEL: Record<string, string> = {
   facility_type: "facility type", maturity_date: "maturity date", pik_rate_pct: "payment-in-kind rate", pik_compounding: "payment-in-kind frequency", cert_due_days: "certificate due term", due_days: "due days", first_period_end: "first period end", delivered_on: "delivered on", view_count: "times opened", last_viewed_at: "last opened", revoked_at: "revoked on", expires_at: "expires on", signed_date: "signed date", clause_reference: "clause",
   definition_id: "EBITDA definition", lender_status: "lender decision", lender_note: "lender note", lender_decided_at: "lender decided on",
   lender_decided_by: "lender decided by", submitted_at: "sent to lender on", submitted_by: "sent to lender by", lender_email: "lender email",
-  cap_pct: "overall add-back cap (%)", cap_basis: "cap basis", cap_amount: "add-back cap amount", cash_netting_cap: "cash netting cap",
+  cap_pct: "overall add-back cap (%)", cap_basis: "cap basis", cap_amount: "add-back cap amount", cash_netting_cap: "cash netting cap", deemed_ebitda: "EBITDA fixed before closing",
   category_rules: "add-back rules", is_projection: "projection",
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { getActiveContext, effectiveWatchBuffer, type WorkspaceContext } from "@/lib/workspace"
 import { STATUS_RANK, currentTest, nextTestDate, projectedConcern, runCovenant } from "@/lib/covenants/engine"
 import { checkAll, requiredFields } from "@/lib/covenants/data-quality"
-import type { Adjustment, AdjustmentCategory, CategoryRule, Covenant, Cure, DataIssue, EbitdaDefinition, FinancialField, FinancialPeriod, MetricKey, StepDown, TestResult } from "@/lib/covenants/types"
+import type { Adjustment, AdjustmentCategory, CategoryRule, Covenant, Cure, DataIssue, DeemedEbitda, EbitdaDefinition, FinancialField, FinancialPeriod, MetricKey, StepDown, TestResult } from "@/lib/covenants/types"
 import { ADJUSTMENT_CATEGORIES, FINANCIAL_FIELDS } from "@/lib/covenants/types"
 
 type Row = Record<string, unknown>
@@ -239,8 +239,19 @@ export function toDefinition(r: Row): EbitdaDefinition {
     capAmount: n(r.cap_amount),
     categoryRules: rules,
     cashNettingCap: n(r.cash_netting_cap),
+    // COV-42: present only when the agreement fixes pre-closing quarters.
+    ...(deemedOf(r.deemed_ebitda).length ? { deemedEbitda: deemedOf(r.deemed_ebitda) } : {}),
   }
 }
+function deemedOf(v: unknown): DeemedEbitda[] {
+  if (!Array.isArray(v)) return []
+  return v
+    .map((x) => x as Record<string, unknown>)
+    .map((x) => ({ periodEnd: String(x.period_end ?? x.periodEnd ?? ""), amount: Number(x.amount), reference: typeof x.reference === "string" && x.reference.trim() ? x.reference : null }))
+    .filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.periodEnd) && Number.isFinite(x.amount))
+    .sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
+}
+
 export function toAdjustment(r: Row): Adjustment {
   return {
     id: String(r.id),

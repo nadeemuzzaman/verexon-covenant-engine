@@ -1,5 +1,7 @@
 "use server"
 
+import { toMonthEnd } from "@/lib/covenants/periods"
+
 // Server actions for the Covenant release: agreement EBITDA definitions and
 // itemised adjustments (F12), forecast scenarios and forward certificates
 // (F13), and lender access and certificate submission (I08). Every write uses
@@ -41,6 +43,21 @@ export async function saveDefinitionAction(_prev: ActionResult | undefined, fd: 
   const netting = amount(fd, "cash_netting_cap")
   if (netting.error || (netting.value !== null && netting.value < 0)) return { ok: false, message: "The cash netting cap can't be negative." }
 
+  // COV-42: EBITDA the agreement fixes for quarters before closing, one per line:
+  // "2025-03-31, 30" or "2025-03-31, 30, Schedule 9".
+  const deemedLines = longText(fd, "deemed_ebitda", 2000)?.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) ?? []
+  if (deemedLines.length > 8) return { ok: false, message: "Enter at most eight quarters of deemed EBITDA." }
+  const deemed: { period_end: string; amount: number; reference: string | null }[] = []
+  for (const [i, line] of deemedLines.entries()) {
+    const m = line.match(/^(\d{4}-\d{2}-\d{2})\s*[,;]\s*\$?(-?[\d,]+(?:\.\d+)?)\s*(?:[,;]\s*(.{1,120}))?$/)
+    if (!m) return { ok: false, message: `Deemed EBITDA line ${i + 1} should read like "2025-03-31, 30" or "2025-03-31, 30, Schedule 9".` }
+    const end = toMonthEnd(m[1])
+    if (end !== m[1] || ![3, 6, 9, 12].includes(Number(end.slice(5, 7)))) return { ok: false, message: `Deemed EBITDA line ${i + 1}: use a quarter-end date (31 March, 30 June, 30 September or 31 December).` }
+    if (deemed.some((d) => d.period_end === end)) return { ok: false, message: `Deemed EBITDA: the quarter to ${end} is entered twice.` }
+    deemed.push({ period_end: end, amount: Number(m[2].replace(/,/g, "")), reference: m[3]?.trim() || null })
+  }
+  deemed.sort((a, b) => a.period_end.localeCompare(b.period_end))
+
   const rules: Record<string, { allowed: boolean; cap_pct: number | null; cap_amount: number | null; in_overall_cap?: false }> = {}
   for (const c of ADJUSTMENT_CATEGORIES) {
     const mode = String(fd.get(`rule_${c}`) ?? "allowed")
@@ -64,6 +81,7 @@ export async function saveDefinitionAction(_prev: ActionResult | undefined, fd: 
     cap_amount: capAmount.value,
     category_rules: rules,
     cash_netting_cap: netting.value,
+    deemed_ebitda: deemed,
   }
   const { error } = id ? await s.db.from("cov_definitions").update(row).eq("id", id) : await s.db.from("cov_definitions").insert(row)
   if (error) return { ok: false, message: dbMessage(error) }

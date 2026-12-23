@@ -69,6 +69,20 @@ export function DefinitionForm({ facilityId, definition }: { facilityId: string;
           <Input id={`d-capamt-${p}`} name="cap_amount" inputMode="decimal" defaultValue={definition?.capAmount ?? ""} />
         </Field>
       </div>
+      <Field
+        label="EBITDA fixed for quarters before closing (optional)"
+        htmlFor={`d-deemed-${p}`}
+        hint='One quarter per line, as the agreement fixes it: "2025-03-31, 30" or "2025-03-31, 30, Schedule 9". Each figure replaces that quarter&apos;s EBITDA and its adjustments in every test whose twelve months include it. It is not an add-back, so no cap applies to it.'
+      >
+        <textarea
+          id={`d-deemed-${p}`}
+          name="deemed_ebitda"
+          rows={3}
+          className={textareaCls}
+          defaultValue={(definition?.deemedEbitda ?? []).map((d) => `${d.periodEnd}, ${d.amount}${d.reference ? `, ${d.reference}` : ""}`).join("\n")}
+          placeholder="2025-03-31, 30, Schedule 9"
+        />
+      </Field>
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="text-xs text-muted-foreground">
