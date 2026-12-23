@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { FALLBACK_ORIGINS, knownOriginOf, PRODUCT_ORIGINS, productOriginOf } from "./hosts"
+import { confirmPageHtml, readEmailLink, sameOriginPost } from "./email-link"
 import { buildSuiteHome, isSuiteKey, safePath, safeOrigin, updatedLabel } from "./suite-home"
 import { buildStatus, publishStatus, shortUsd } from "./status"
 import { FIRST_STEPS, suiteOnboarding } from "./onboarding"
@@ -236,5 +237,29 @@ describe("product addresses (kit 1.8.0)", () => {
     expect(knownOriginOf("https://someone-else.vercel.app")).toBeNull()
     expect(PRODUCT_ORIGINS).toHaveLength(4)
     expect(FALLBACK_ORIGINS.every((o) => o.endsWith(".vercel.app"))).toBe(true)
+  })
+})
+
+describe("emailed links (kit 1.9.0, audit SEC-01)", () => {
+  it("reads only a well-formed token and a known type", () => {
+    expect(readEmailLink(new URLSearchParams("token_hash=abcDEF123_-xyz&type=signup"))).toEqual({ tokenHash: "abcDEF123_-xyz", type: "signup" })
+    expect(readEmailLink(new URLSearchParams("token_hash=abc&type=signup"))).toBeNull()
+    expect(readEmailLink(new URLSearchParams("token_hash=abcdefgh<script>&type=signup"))).toBeNull()
+    expect(readEmailLink(new URLSearchParams("token_hash=abcdefghij&type=admin"))).toBeNull()
+  })
+  it("accepts a POST only from the product's own origin", () => {
+    const o = "https://cfo.verexonconsultancy.com"
+    expect(sameOriginPost(new Headers({ origin: o }), o)).toBe(true)
+    expect(sameOriginPost(new Headers({ origin: "https://warroom.verexonconsultancy.com" }), o)).toBe(false)
+    expect(sameOriginPost(new Headers({ origin: "null" }), o)).toBe(false)
+    expect(sameOriginPost(new Headers(), o)).toBe(false)
+  })
+  it("builds a page with no script whose form posts the escaped values back", () => {
+    const html = confirmPageHtml({ productName: "CFO <Suite>", tokenHash: "abcdefghij", type: "recovery", action: "/auth/confirm" })
+    expect(html).not.toMatch(/<script/i)
+    expect(html).toContain('method="post" action="/auth/confirm"')
+    expect(html).toContain('name="token_hash" value="abcdefghij"')
+    expect(html).toContain("CFO &lt;Suite&gt;")
+    expect(html).toContain("Reset your password")
   })
 })

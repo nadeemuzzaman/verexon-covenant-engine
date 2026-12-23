@@ -1,6 +1,7 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "files": {
+    "email-link.ts": "0198cf2cd39c40bb30f34e300be0fe6a2bd5f8264d9c06105e942d9a3ff4b6ef",
     "hosts.ts": "0911ca1ff0eedc350c67ad9b22165d4c74452e197cac052af4afeca87764d5c2",
     "suite-home.ts": "ea91ffd382c48ab68b9f8023acacf137a68a9f6b9486ca0f56ae6f57e5f1f849",
     "status.ts": "c6a7b932ba37f6435d4a69eef90b19c754bddad412e9415c4a68b6cfd7e989a6",
@@ -9,6 +10,6 @@
     "team.ts": "80c38705b9e02f7a921a4fbfffe510d2495781500d54d1fcbb8b0153f1da3cbf",
     "portfolio.ts": "5c801d5f014696dabd131a0442d43f45ed93e2044d6398e5a2d543433072ab29",
     "compute.ts": "bdb2e634b191ffd7779efc5fb218ce453a9c3d740ab89e770c6eeb14cbfb2868",
-    "kit.test.ts": "7ba7cb20afb55977ce3bff4046d2e5dde40b07bad2aeb671bfef9e88e851acab"
+    "kit.test.ts": "94bc1a5526d7b4a905356ed50732ceacd0ebc59891f310aca924b0a44e5005bb"
   }
 }
