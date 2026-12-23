@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
 import type { SuiteNav } from "@/lib/suite"
-import { switchCompanyAction } from "@/app/(dashboard)/suite-actions"
+import { openProductAction, switchCompanyAction } from "@/app/(dashboard)/suite-actions"
 
 /**
  * Switch to another Verexon product or company. Shown only to users with more
@@ -80,6 +80,24 @@ export function SuiteSwitcher({ suite }: { suite: SuiteNav }) {
                       <DropdownMenuItem key={p.key} disabled>
                         <span className="truncate">{p.name}</span>
                         <CheckIcon className="ml-auto" />
+                      </DropdownMenuItem>
+                    ) : p.via ? (
+                      <DropdownMenuItem
+                        key={p.key}
+                        disabled={pending}
+                        onClick={() =>
+                          startTransition(async () => {
+                            setError(null)
+                            const res = await openProductAction(p.key, p.via!.id)
+                            if (res?.error) setError(res.error)
+                          })
+                        }
+                      >
+                        <span className="truncate">
+                          {p.name}
+                          <span className="text-muted-foreground"> · {p.via.name}</span>
+                        </span>
+                        <ArrowUpRightIcon className="ml-auto" />
                       </DropdownMenuItem>
                     ) : (
                       <DropdownMenuItem key={p.key} render={<a href={p.url} />}>
