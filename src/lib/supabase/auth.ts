@@ -12,13 +12,13 @@ import { redirect } from "next/navigation"
 import { createServerClient } from "@supabase/ssr"
 import type { User } from "@supabase/supabase-js"
 import { authConfig, isEmailAllowed } from "@/lib/auth/config"
-import { sessionCookieOptions } from "@/lib/auth/shared-session"
+import { serverCookieOptions } from "@/lib/auth/shared-session"
 
 export async function createSupabaseServerClient() {
   const cfg = authConfig()
   if (!cfg.configured) return null
   const cookieStore = await cookies()
-  const cookieOptions = sessionCookieOptions((await headers()).get("host"))
+  const cookieOptions = serverCookieOptions((await headers()).get("host"))
   return createServerClient(cfg.url, cfg.anonKey, {
     cookieOptions,
     // Every Covenant Engine table and RPC lives in the suite schema `cov`

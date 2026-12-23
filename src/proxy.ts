@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { authConfig, isEmailAllowed, isPublicPath } from "@/lib/auth/config"
-import { SESSION_MARKER, SHARED_SESSION_MAX_AGE, expireHostOnly, isAuthCookie, sessionCookieOptions } from "@/lib/auth/shared-session"
+import { SESSION_MARKER, SHARED_SESSION_MAX_AGE, expireHostOnly, isAuthCookie, serverCookieOptions, sessionCookieOptions } from "@/lib/auth/shared-session"
 import { contentSecurityPolicy, makeNonce } from "@/lib/csp"
 
 // Optimistic gate: refreshes the Supabase session cookie and sends anyone
@@ -40,7 +40,7 @@ async function gate(request: NextRequest, csp: string): Promise<NextResponse> {
   let response = pass(request, csp)
   const cookieOptions = sessionCookieOptions(request.headers.get("host"))
   const supabase = createServerClient(cfg.url, cfg.anonKey, {
-    cookieOptions,
+    cookieOptions: serverCookieOptions(request.headers.get("host")),
     cookies: {
       getAll() {
         return request.cookies.getAll()

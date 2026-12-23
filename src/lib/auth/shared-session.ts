@@ -44,10 +44,40 @@ export function sharedCookieDomain(host: string | null | undefined): string | un
   return undefined
 }
 
-/** Cookie options for the Supabase client on this host. */
+/**
+ * The session cookie is HttpOnly (audit CFO-05, 23 Dec 2026): page scripts can't read
+ * it, so injected script can't lift the session. Every Verexon product signs in and
+ * calls Supabase from server code only, so nothing in the browser needs it.
+ * Kill switch, server-side: AUTH_COOKIE_HTTP_ONLY=off (needs a redeploy).
+ */
+function httpOnlyOn(): boolean {
+  return process.env.AUTH_COOKIE_HTTP_ONLY?.trim().toLowerCase() !== "off"
+}
+
+/**
+ * Cookie options when shared sign-in applies to this host, else undefined (host-only).
+ * The proxy reads undefined as "shared sign-in off" for its one-time cookie move.
+ */
 export function sessionCookieOptions(host: string | null | undefined) {
   const domain = sharedCookieDomain(host)
-  return domain ? { domain, path: "/", sameSite: "lax" as const, secure: true, maxAge: SHARED_SESSION_MAX_AGE } : undefined
+  return domain ? { domain, path: "/", sameSite: "lax" as const, secure: true, httpOnly: httpOnlyOn(), maxAge: SHARED_SESSION_MAX_AGE } : undefined
+}
+
+/** Options for server-side Supabase clients: shared ones, or HttpOnly host-only ones. */
+export function serverCookieOptions(host: string | null | undefined) {
+  const shared = sessionCookieOptions(host)
+  if (shared) return shared
+  if (!httpOnlyOn()) return undefined
+  return { path: "/", sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", httpOnly: true, maxAge: SHARED_SESSION_MAX_AGE }
+}
+
+/** Options for a browser client, which never writes the session: no HttpOnly flag (browsers refuse it from scripts). */
+export function browserCookieOptions(host: string | null | undefined) {
+  const shared = sessionCookieOptions(host)
+  if (!shared) return undefined
+  const { httpOnly: _ignored, ...rest } = shared
+  void _ignored
+  return rest
 }
 
 /** Supabase auth cookie names (the session and its chunks, and the PKCE verifier). */
