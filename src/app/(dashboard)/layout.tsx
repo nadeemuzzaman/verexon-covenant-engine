@@ -41,6 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         companyName={ctx.clientName}
         perspective={ctx.perspective}
         isAdmin={ctx.profile.isPlatformAdmin}
+        suite={ctx.suite}
       />
       <SidebarInset className="min-w-0">
         <header className="flex h-16 shrink-0 items-center gap-2" data-print-hide>

@@ -4,6 +4,7 @@
 // workspace's rows.
 
 import { cache } from "react"
+import { buildSuiteNav, EMPTY_SUITE, workspaceHasApp, type SuiteNav } from "@/lib/suite"
 import type { User } from "@supabase/supabase-js"
 import { createSupabaseServerClient, getCurrentUser, type CovDb } from "@/lib/supabase/auth"
 
@@ -33,6 +34,8 @@ export type WorkspaceContext = {
   app: { defaultWatchBufferPct: number; requireInputReview: boolean; certificateDisclaimer: string }
   /** False when the user's plan doesn't include Covenant Engine (shared platform entitlements). */
   entitled: boolean
+  /** Links to the user's other Verexon products and companies (merge stage 1). */
+  suite: SuiteNav
 }
 
 export const DEFAULT_PLATFORM = { productName: "Verexon", supportEmail: "nadeem@verexonconsultancy.com", requireApproval: false }
@@ -53,6 +56,7 @@ export function parseContext(user: User, raw: Raw | null): WorkspaceContext | nu
   const app = (raw.app ?? {}) as Raw
   return {
     entitled: true,
+    suite: EMPTY_SUITE,
     user,
     profile: {
       userId: String(raw.user_id),
@@ -96,31 +100,41 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext | nu
   }
   const ctx = parseContext(user, data as Raw | null)
   if (!ctx) return null
-  return { ...ctx, entitled: await hasCovenantEngine(supabase) }
+  const platform = await loadPlatform(supabase)
+  return {
+    ...ctx,
+    entitled: workspaceHasApp(platform.workspaces, ctx.clientId, APP_KEY),
+    suite: buildSuiteNav(platform.apps, platform.workspaces, APP_KEY, "company"),
+  }
 })
 
 /**
- * Whether the user's plan includes Covenant Engine, from the shared platform
- * layer (merge stage 1). Fails open on a lookup error so an outage never locks
- * a paying client out.
+ * The user's products and companies from the shared platform layer. A failed
+ * lookup returns null for that part, which keeps access open (an outage never
+ * locks a paying client out) and hides the switcher.
  */
+async function loadPlatform(supabase: CovDb): Promise<{ apps: unknown; workspaces: unknown }> {
+  const run = async (fn: "my_apps" | "my_workspaces") => {
+    try {
+      const { data, error } = await supabase.schema("platform").rpc(fn)
+      if (error) {
+        console.error(`[covenant-engine][workspace] ${fn} failed:`, error.message)
+        return null
+      }
+      return data as unknown
+    } catch (e) {
+      console.error(`[covenant-engine][workspace] ${fn} failed:`, e instanceof Error ? e.message : e)
+      return null
+    }
+  }
+  const [apps, workspaces] = await Promise.all([run("my_apps"), run("my_workspaces")])
+  return { apps, workspaces }
+}
+
+/** Kept for callers and tests: whether a my_apps answer lists the product. */
 export function plansInclude(rows: unknown, app: string): boolean {
   if (!Array.isArray(rows)) return true
   return rows.some((r) => (r as { key?: unknown })?.key === app)
-}
-
-async function hasCovenantEngine(supabase: CovDb): Promise<boolean> {
-  try {
-    const { data, error } = await supabase.schema("platform").rpc("my_apps")
-    if (error) {
-      console.error("[covenant-engine][workspace] plan lookup failed:", error.message)
-      return true
-    }
-    return plansInclude(data, APP_KEY)
-  } catch (e) {
-    console.error("[covenant-engine][workspace] plan lookup failed:", e instanceof Error ? e.message : e)
-    return true
-  }
 }
 
 export const APP_KEY = "covenant_engine"
