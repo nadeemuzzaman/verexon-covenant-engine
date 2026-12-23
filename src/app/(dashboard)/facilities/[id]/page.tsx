@@ -17,7 +17,7 @@ import { DefinitionForm, DeleteDefinitionButton, LenderInviteForm, RevokeLenderB
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { FACILITY_TYPE_LABEL, getWorkspaceData } from "@/lib/data"
 import { METRICS, metricFormHints } from "@/lib/covenants/metrics"
-import { FREQUENCY_LABEL } from "@/lib/covenants/engine"
+import { FREQUENCY_LABEL, testDates } from "@/lib/covenants/engine"
 import { covenantTitle, fmtDate, fmtMetric, fmtPct, thresholdText } from "@/lib/covenants/format"
 import { makeMoneyFormatters } from "@/lib/format-prefs"
 import { canManage, effectiveWatchBuffer } from "@/lib/workspace"
@@ -123,6 +123,9 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
         const lastActual = [...trend].reverse().find((t) => t.actual !== null)
         if (lastActual) lastActual.projected = lastActual.actual
         const cures = data.cures.filter((k) => k.covenantId === v.covenant.id)
+        // COV-40: a cure, waiver or reset on a date the schedule doesn't test is never applied.
+        const lastCure = cures.reduce((m, k) => (k.testDate > m ? k.testDate : m), v.covenant.firstTestDate)
+        const scheduled = new Set(testDates(v.covenant, lastCure, 1200))
         const pastDates = v.results.filter((r) => r.testDate <= data.today || r.value !== null).map((r) => r.testDate)
         return (
           <Card key={v.covenant.id} id={v.covenant.id} className="scroll-mt-20">
@@ -135,6 +138,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                     {v.covenant.stepDowns.length > 0 && `, stepping to ${v.covenant.stepDowns.map((s) => `${fmtMetric(v.covenant.metric, s.threshold, money.fmtCurrencyCompact)} from ${fmtDate(s.effectiveFrom)}`).join(", ")}`}
                     {" · "}
                     {FREQUENCY_LABEL[v.covenant.frequency]} from {fmtDate(v.covenant.firstTestDate)}
+                    {(v.covenant.frequencyChanges ?? []).map((c) => `, ${FREQUENCY_LABEL[c.frequency].toLowerCase()} from ${fmtDate(c.from)}`).join("")}
                     {v.covenant.clauseReference && ` · ${v.covenant.clauseReference}`}
                     {!v.covenant.active && " · Inactive"}
                   </CardDescription>
@@ -250,6 +254,11 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                           {k.amount !== null && `: ${money.fmtCurrency(k.amount)}`}
                           {k.resetThreshold !== null && `: ${fmtMetric(v.covenant.metric, k.resetThreshold, money.fmtCurrencyCompact)}`}
                           {k.reference && <span className="text-muted-foreground"> ({k.reference})</span>}
+                          {!scheduled.has(k.testDate) && (
+                            <span className="block text-xs text-warning" data-off-schedule>
+                              {fmtDate(k.testDate)} is not a test date under this covenant&apos;s schedule, so this isn&apos;t applied. Delete it, or record it again on a test date.
+                            </span>
+                          )}
                         </span>
                         <DeleteCureButton id={k.id} />
                       </li>

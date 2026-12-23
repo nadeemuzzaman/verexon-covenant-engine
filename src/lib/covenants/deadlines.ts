@@ -12,7 +12,14 @@ import { testDates } from "./engine"
 export type DeadlineStatus = "sent" | "approved" | "overdue" | "due_soon" | "upcoming"
 
 export type DeadlineFacility = { id: string; name: string; status: "active" | "repaid" | "in_default"; certDueDays: number | null }
-export type DeadlineCovenant = { facilityId: string; active: boolean; firstTestDate: string; frequency: "monthly" | "quarterly" | "semi_annual" | "annual" }
+export type DeadlineCovenant = {
+  facilityId: string
+  active: boolean
+  firstTestDate: string
+  frequency: "monthly" | "quarterly" | "semi_annual" | "annual"
+  /** Changes of testing frequency (COV-40). */
+  frequencyChanges?: { from: string; frequency: "monthly" | "quarterly" | "semi_annual" | "annual" }[]
+}
 export type DeadlineCertificate = { facilityId: string; testDate: string; status: "draft" | "reviewed" | "approved" | "withdrawn"; kind: "compliance" | "forecast"; submittedAt: string | null }
 
 export type Deadline = { facilityId: string; facilityName: string; testDate: string; dueDate: string; status: DeadlineStatus; daysLeft: number }

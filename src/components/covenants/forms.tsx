@@ -220,6 +220,19 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
             defaultValue={(covenant?.stepDowns ?? []).map((s) => `${s.effectiveFrom}, ${s.threshold}`).join("\n")}
           />
         </Field>
+        <Field
+          label="Changes of testing frequency"
+          htmlFor="c-freqchanges"
+          hint='Optional. One per line: the first test date under the new frequency, then the frequency. Example: "2026-09-30, quarterly". Earlier test dates stay as they were.'
+        >
+          <textarea
+            id="c-freqchanges"
+            name="frequency_changes"
+            rows={2}
+            className={textareaCls}
+            defaultValue={(covenant?.frequencyChanges ?? []).map((c) => `${c.from}, ${c.frequency === "semi_annual" ? "half-yearly" : c.frequency}`).join("\n")}
+          />
+        </Field>
         <Field label="Definition in the agreement" htmlFor="c-definition" hint="Copy the agreement's wording. Shown next to every result and on the certificate.">
           <textarea id="c-definition" name="definition" rows={3} maxLength={4000} className={textareaCls} defaultValue={covenant?.definition ?? ""} />
         </Field>

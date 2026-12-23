@@ -132,6 +132,9 @@ export type DeemedEbitda = { periodEnd: string; amount: number; reference: strin
 
 export type StepDown = { effectiveFrom: string; threshold: number }
 
+/** From `from` (the first test date under it), the covenant is tested at `frequency`. */
+export type FrequencyChange = { from: string; frequency: Frequency }
+
 /**
  * How rent and leases sit in the figures for fixed charge cover (COV-39).
  * ebitdar: EBITDA is after rent (frozen GAAP); rent is added back and counted once
@@ -173,6 +176,12 @@ export type Covenant = {
    * (COV-R3-06). Missing means it carries, as for leverage (COV-01).
    */
   cureCarryForward?: boolean
+  /**
+   * Changes of testing frequency (COV-40), oldest first: from each change's date
+   * (the first test under the new frequency) the covenant is tested at the new
+   * frequency. Missing or empty: one frequency throughout.
+   */
+  frequencyChanges?: FrequencyChange[]
   /** Fixed charge cover only (COV-39). Missing: not set (lease payments counted as entered). */
   leaseBasis?: LeaseBasis | null
   /**

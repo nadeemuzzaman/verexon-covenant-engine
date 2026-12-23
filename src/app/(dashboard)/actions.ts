@@ -183,6 +183,23 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
   const first = date(fd, "first_test_date")
   if (!first) return { ok: false, message: "Enter the first test date." }
 
+  // COV-40: frequency changes, lines of "YYYY-MM-DD, quarterly" (the first test
+  // date under the new frequency).
+  const FREQ_WORDS: Record<string, string> = { monthly: "monthly", quarterly: "quarterly", "semi-annual": "semi_annual", semi_annual: "semi_annual", "semi-annually": "semi_annual", "half-yearly": "semi_annual", "half yearly": "semi_annual", annual: "annual", annually: "annual", yearly: "annual" }
+  const freqLines = String(fd.get("frequency_changes") ?? "").split(/\n+/).map((l) => l.trim()).filter(Boolean)
+  if (freqLines.length > 6) return { ok: false, message: "Enter at most six changes of testing frequency." }
+  const frequencyChanges: { from: string; frequency: string }[] = []
+  for (const [i, line] of freqLines.entries()) {
+    const m = line.match(/^(\d{4}-\d{2}-\d{2})\s*[,;:]\s*([a-z -]+)$/i)
+    const f = m ? FREQ_WORDS[m[2].trim().toLowerCase()] : undefined
+    if (!m || !f) return { ok: false, message: `Frequency change line ${i + 1} should read like "2026-09-30, quarterly" (monthly, quarterly, half-yearly or annually).` }
+    const from = toMonthEnd(m[1])
+    if (from <= toMonthEnd(first)) return { ok: false, message: `Frequency change line ${i + 1}: the date must be after the first test date.` }
+    if (frequencyChanges.some((c) => c.from === from)) return { ok: false, message: `Frequency changes: ${from} is entered twice.` }
+    frequencyChanges.push({ from, frequency: f })
+  }
+  frequencyChanges.sort((a, b) => a.from.localeCompare(b.from))
+
   // Step-downs: lines of "YYYY-MM-DD, threshold".
   const stepRaw = String(fd.get("step_downs") ?? "").trim()
   const stepDowns: { effective_from: string; threshold: number }[] = []
@@ -225,6 +242,7 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
     step_downs: stepDowns.sort((a, b) => a.effective_from.localeCompare(b.effective_from)),
     frequency,
     first_test_date: toMonthEnd(first),
+    frequency_changes: frequencyChanges,
     watch_buffer_pct: buffer.value,
     equity_cure_allowed: equityCure,
     max_cures: equityCure ? maxCures : 0,

@@ -16,25 +16,46 @@ export { CURE_TREATMENT_LABEL, FREQUENCY_LABEL, STATUS_LABEL, STATUS_RANK } from
 export const FREQUENCY_MONTHS: Record<Frequency, number> = { monthly: 1, quarterly: 3, semi_annual: 6, annual: 12 }
 
 /** Test dates from the first test date up to and including `until` (month ends). */
-export function testDates(cov: Pick<Covenant, "firstTestDate" | "frequency">, until: string, max = 120): string[] {
-  const step = FREQUENCY_MONTHS[cov.frequency]
+type Schedule = Pick<Covenant, "firstTestDate" | "frequency" | "frequencyChanges">
+
+/**
+ * The test date after `d` on the covenant's schedule (COV-40): the frequency in
+ * force steps forward, unless a change's first test date comes first, in which
+ * case that date is next and the new frequency applies from it.
+ */
+function stepSchedule(cov: Schedule, d: string, freq: Frequency): { date: string; freq: Frequency } {
+  const candidate = addMonths(d, FREQUENCY_MONTHS[freq])
+  const change = (cov.frequencyChanges ?? [])
+    .map((c) => ({ from: toMonthEnd(c.from), frequency: c.frequency }))
+    .filter((c) => c.from > d && c.from <= candidate)
+    .sort((a, b) => a.from.localeCompare(b.from))[0]
+  return change ? { date: change.from, freq: change.frequency } : { date: candidate, freq }
+}
+
+/** Test dates from the first test date up to `until`, following any frequency changes. */
+export function testDates(cov: Schedule, until: string, max = 120): string[] {
   const out: string[] = []
   let d = toMonthEnd(cov.firstTestDate)
+  let freq = cov.frequency
   const end = monthIndex(until)
   while (monthIndex(d) <= end && out.length < max) {
     out.push(d)
-    d = addMonths(d, step)
+    const next = stepSchedule(cov, d, freq)
+    d = next.date
+    freq = next.freq
   }
   return out
 }
 
 /** The next test date strictly after `after`. */
-export function nextTestDate(cov: Pick<Covenant, "firstTestDate" | "frequency">, after: string): string {
-  const step = FREQUENCY_MONTHS[cov.frequency]
+export function nextTestDate(cov: Schedule, after: string): string {
   let d = toMonthEnd(cov.firstTestDate)
+  let freq = cov.frequency
   let guard = 0
   while (d <= after && guard < 1200) {
-    d = addMonths(d, step)
+    const next = stepSchedule(cov, d, freq)
+    d = next.date
+    freq = next.freq
     guard++
   }
   return d

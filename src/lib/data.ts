@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { getActiveContext, effectiveWatchBuffer, type WorkspaceContext } from "@/lib/workspace"
 import { STATUS_RANK, currentTest, nextTestDate, projectedConcern, runCovenant } from "@/lib/covenants/engine"
 import { checkAll, requiredFields } from "@/lib/covenants/data-quality"
-import type { Adjustment, AdjustmentCategory, CategoryRule, Covenant, Cure, DataIssue, DeemedEbitda, EbitdaDefinition, FinancialField, FinancialPeriod, MetricKey, StepDown, TestResult } from "@/lib/covenants/types"
+import type { Adjustment, AdjustmentCategory, CategoryRule, Covenant, Cure, DataIssue, DeemedEbitda, EbitdaDefinition, FinancialField, FrequencyChange, FinancialPeriod, MetricKey, StepDown, TestResult } from "@/lib/covenants/types"
 import { ADJUSTMENT_CATEGORIES, FINANCIAL_FIELDS } from "@/lib/covenants/types"
 
 type Row = Record<string, unknown>
@@ -155,6 +155,8 @@ export function toCovenant(r: Row): Covenant {
     ...(r.no_consecutive_cures === true ? { noConsecutiveCures: true } : {}),
     // COV-R3-06: present only when the cure stays in its own period.
     ...(r.cure_carry_forward === false ? { cureCarryForward: false } : {}),
+    // COV-40: present only when the schedule changes frequency.
+    ...(frequencyChangesOf(r.frequency_changes).length ? { frequencyChanges: frequencyChangesOf(r.frequency_changes) } : {}),
     // COV-39: present only when set.
     ...(r.lease_basis === "ebitdar" || r.lease_basis === "ifrs16" ? { leaseBasis: r.lease_basis } : {}),
     ...(typeof r.annualise_from === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.annualise_from) ? { annualiseFrom: r.annualise_from.slice(0, 10) } : {}),
@@ -243,6 +245,16 @@ export function toDefinition(r: Row): EbitdaDefinition {
     ...(deemedOf(r.deemed_ebitda).length ? { deemedEbitda: deemedOf(r.deemed_ebitda) } : {}),
   }
 }
+function frequencyChangesOf(v: unknown): FrequencyChange[] {
+  if (!Array.isArray(v)) return []
+  const ok = ["monthly", "quarterly", "semi_annual", "annual"]
+  return v
+    .map((x) => x as Record<string, unknown>)
+    .map((x) => ({ from: String(x.from ?? ""), frequency: String(x.frequency ?? "") as FrequencyChange["frequency"] }))
+    .filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.from) && ok.includes(x.frequency))
+    .sort((a, b) => a.from.localeCompare(b.from))
+}
+
 function deemedOf(v: unknown): DeemedEbitda[] {
   if (!Array.isArray(v)) return []
   return v
