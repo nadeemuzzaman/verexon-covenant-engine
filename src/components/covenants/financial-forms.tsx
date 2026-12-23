@@ -6,7 +6,7 @@ import { CheckIcon, DownloadIcon, Loader2Icon, UploadCloudIcon } from "lucide-re
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { importFromCfoSuiteAction, reviewPeriodAction, savePeriodAction, uploadFinancialsAction } from "@/app/(dashboard)/actions"
-import { FIELD_LABELS } from "@/lib/covenants/periods"
+import { FIELD_LABELS } from "@/lib/covenants/periods-labels"
 import { BALANCE_FIELDS, FLOW_FIELDS, type FinancialField } from "@/lib/covenants/types"
 import type { ActionResult } from "@/lib/actions-util"
 import { Field, FormResult, selectCls } from "./form-result"

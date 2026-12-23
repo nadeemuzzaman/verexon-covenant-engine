@@ -2,8 +2,15 @@
 // point-in-time balances. Works on any mix of monthly, quarterly, half-year
 // and annual periods without double counting, and says exactly what is
 // missing when twelve months can't be covered.
+//
+// Server only (anti-cloning, audit CFO-06): field labels live in
+// periods-labels.ts.
 
+import "server-only"
+import { fieldLabel } from "./periods-labels"
 import type { BalanceField, FinancialPeriod, FlowField } from "./types"
+
+export { FIELD_LABELS, fieldLabel } from "./periods-labels"
 
 /** Months since year 0 for a YYYY-MM-DD date (day ignored). */
 export function monthIndex(iso: string): number {
@@ -141,25 +148,4 @@ export function pointBalance(periods: FinancialPeriod[], testDate: string, field
   const withValue = at.find((p) => p.values[field] !== null && p.values[field] !== undefined && Number.isFinite(p.values[field] as number))
   if (!withValue) return { value: null, period: at[0], missing: `${fieldLabel(field)} is blank at ${readableDate(testDate)}.` }
   return { value: withValue.values[field] as number, period: withValue, missing: null }
-}
-
-export const FIELD_LABELS: Record<FlowField | BalanceField, string> = {
-  revenue: "Revenue",
-  ebitda: "EBITDA (reported)",
-  ebitda_addbacks: "EBITDA adjustments permitted by the facility",
-  interest_expense: "Interest expense",
-  scheduled_principal: "Scheduled principal repayments",
-  lease_payments: "Lease and rent payments",
-  taxes_paid: "Cash taxes paid",
-  capex: "Capital expenditure",
-  cash: "Cash and cash equivalents",
-  total_debt: "Total financial debt",
-  current_assets: "Current assets",
-  current_liabilities: "Current liabilities",
-  total_equity: "Total equity (net worth)",
-  intangible_assets: "Intangible assets and goodwill",
-}
-
-export function fieldLabel(f: FlowField | BalanceField): string {
-  return FIELD_LABELS[f]
 }
