@@ -8,6 +8,8 @@
 // the same covenant engine as actuals, so forward headroom and today's results
 // are calculated the same way. Pure functions; no database access.
 
+// Server only (anti-cloning, audit CFO-06).
+import "server-only"
 import { addMonths, selectLtmPeriods } from "./periods"
 import type { FinancialField, FinancialPeriod } from "./types"
 

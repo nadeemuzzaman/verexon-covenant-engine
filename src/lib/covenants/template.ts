@@ -1,6 +1,8 @@
 // The financial inputs template: one column per period, labels in column A.
 // Built here (not in the route) so a test can read it back through the parser.
 
+// Server only (anti-cloning, audit CFO-06).
+import "server-only"
 import ExcelJS from "exceljs"
 import { FIELD_LABELS } from "@/lib/covenants/periods"
 import { FLOW_FIELDS, BALANCE_FIELDS, type FinancialPeriod } from "@/lib/covenants/types"

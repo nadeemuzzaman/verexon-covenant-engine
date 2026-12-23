@@ -3,6 +3,9 @@
  * 13.1 item 8). It re-runs the engine's own period selection on the periods
  * the result used, so the rows always add up to the figure shown.
  */
+
+// Server only (anti-cloning, audit CFO-06).
+import "server-only"
 import { pointBalance, selectLtmPeriods } from "./periods"
 import type { Component, FinancialPeriod, TestResult } from "./types"
 

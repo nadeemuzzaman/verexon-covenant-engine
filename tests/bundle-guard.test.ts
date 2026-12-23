@@ -21,7 +21,19 @@ const SERVER_ONLY_ENGINES: string[] = [
   "src/lib/covenants/periods.ts",
   "src/lib/covenants/watchlist.ts",
   "src/lib/covenants/pik.ts",
+  "src/lib/covenants/deadlines.ts",
+  "src/lib/covenants/forecast.ts",
+  "src/lib/covenants/maturity.ts",
+  "src/lib/covenants/data-quality.ts",
+  "src/lib/covenants/parse.ts",
+  "src/lib/covenants/source-rows.ts",
+  "src/lib/covenants/evidence.ts",
+  "src/lib/covenants/template.ts",
+  "src/lib/covenants/cfo-currency.ts",
 ]
+
+/** Text an engine quotes from the screen (a message naming a checkbox), so it is in the browser by design. */
+const SHARED_UI_TEXT = new Set(["Replace existing periods with the same dates"])
 
 const SERVER_ONLY_RE = /^\s*import\s+["']server-only["']/m
 
@@ -78,7 +90,7 @@ describe.skipIf(!built)("browser bundle (after next build)", () => {
   const browserCode = built ? walk(CHUNKS, (p) => p.endsWith(".js")).map((p) => fs.readFileSync(p, "utf8")).join("\n") : ""
   for (const mod of serverOnlyModules()) {
     it(`no literal of ${mod} is in the browser chunks`, () => {
-      const leaked = longLiterals(fs.readFileSync(path.join(ROOT, mod), "utf8")).filter((s) => browserCode.includes(s))
+      const leaked = longLiterals(fs.readFileSync(path.join(ROOT, mod), "utf8")).filter((s) => !SHARED_UI_TEXT.has(s) && browserCode.includes(s))
       expect(leaked, `${mod} leaked into the browser build; if the build is stale, run pnpm build again`).toEqual([])
     })
   }

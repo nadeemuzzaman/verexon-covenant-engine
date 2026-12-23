@@ -2,6 +2,8 @@
 // hurry or by someone new to covenant reporting. Every check flags with the
 // reason and where to fix it; nothing here changes a figure.
 
+// Server only (anti-cloning, audit CFO-06).
+import "server-only"
 import { METRICS } from "./metrics"
 import { fieldLabel, monthEndFromIndex, monthIndex, readableDate } from "./periods"
 import type { Covenant, DataIssue, FinancialField, FinancialPeriod } from "./types"

@@ -4,6 +4,8 @@
 // rate, which is recorded on every imported period so the conversion can be
 // traced and checked. Pure functions: tested in cfo-currency.test.ts.
 
+// Server only (anti-cloning, audit CFO-06).
+import "server-only"
 import type { DataIssue, FinancialField } from "@/lib/covenants/types"
 
 export type BooksCurrency =

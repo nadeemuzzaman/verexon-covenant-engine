@@ -5,6 +5,8 @@
  * with that interest added.
  */
 
+// Server only (anti-cloning, audit CFO-06).
+import "server-only"
 import { accreted, type PikCompounding } from "@/lib/covenants/pik"
 
 export type MaturityFacility = {

@@ -9,6 +9,9 @@
  * weakest grade of the periods it rests on; a figure the engine derives
  * (net debt, a ratio) is an inference from those.
  */
+
+// Server only (anti-cloning, audit CFO-06).
+import "server-only"
 import { weakest, type EvidenceGrade } from "@/lib/trust/evidence"
 import type { FinancialPeriod } from "./types"
 

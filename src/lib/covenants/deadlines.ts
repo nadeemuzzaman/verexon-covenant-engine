@@ -5,6 +5,8 @@
  * tested in deadlines.test.ts.
  */
 
+// Server only (anti-cloning, audit CFO-06).
+import "server-only"
 import { testDates } from "./engine"
 
 export type DeadlineStatus = "sent" | "approved" | "overdue" | "due_soon" | "upcoming"

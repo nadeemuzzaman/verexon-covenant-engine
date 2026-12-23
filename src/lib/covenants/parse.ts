@@ -10,6 +10,8 @@
 //   Revenue           | 1,250      | 1,310      | ...
 //   ...
 
+// Server only (anti-cloning, audit CFO-06).
+import "server-only"
 import { isCurrency } from "../currencies"
 import { FLOW_FIELDS } from "./types"
 import { isIsoDate, toMonthEnd, readableDate } from "./periods"
