@@ -5,6 +5,7 @@ import { METRICS } from "@/lib/covenants/metrics"
 import { covenantTitle, daysBetween, fmtDate, fmtPct } from "@/lib/covenants/format"
 import { unreviewedWarnings, type WorkspaceData } from "@/lib/data"
 import type { Deadline } from "@/lib/covenants/deadlines"
+import type { ObligationItem } from "@/lib/covenants/obligations"
 
 export type BriefingItem = {
   severity: "critical" | "warning" | "info"
@@ -16,7 +17,7 @@ export type BriefingItem = {
   when?: string
 }
 
-export function buildBriefing(data: WorkspaceData, deadlines: Deadline[] = []): BriefingItem[] {
+export function buildBriefing(data: WorkspaceData, deadlines: Deadline[] = [], obligations: ObligationItem[] = []): BriefingItem[] {
   const out: BriefingItem[] = []
   const lender = data.ctx.perspective === "lender"
   const borrowerOf = (facilityId: string) => {
@@ -33,6 +34,19 @@ export function buildBriefing(data: WorkspaceData, deadlines: Deadline[] = []): 
       body: `${whose}. ${d.status === "overdue" ? `It was due on ${fmtDate(d.dueDate)}, ${-d.daysLeft} day${d.daysLeft === -1 ? "" : "s"} ago, and no approved certificate is recorded.` : `Due on ${fmtDate(d.dueDate)}. Prepare and approve it before then.`}`,
       href: `/certificates?facility=${d.facilityId}`,
       action: "Open certificates",
+    })
+  }
+  for (const o of obligations) {
+    if (o.status !== "overdue" && o.status !== "due_soon") continue
+    const fname = data.facilities.find((f) => f.id === o.facilityId)?.name ?? "Facility"
+    const whose = lender && borrowerOf(o.facilityId) ? `${borrowerOf(o.facilityId)}, ${fname}` : fname
+    out.push({
+      severity: o.status === "overdue" ? "critical" : "warning",
+      title: o.status === "overdue" ? `${o.label} for ${fmtDate(o.periodEnd)} is overdue` : `${o.label} for ${fmtDate(o.periodEnd)} is due in ${o.daysLeft} day${o.daysLeft === 1 ? "" : "s"}`,
+      when: o.dueDate,
+      body: `${whose}. ${o.status === "overdue" ? `The agreement sets ${fmtDate(o.dueDate)}, ${-o.daysLeft} day${o.daysLeft === -1 ? "" : "s"} ago, and no delivery is recorded.` : `Due on ${fmtDate(o.dueDate)}.`}`,
+      href: `/facilities/${o.facilityId}#reporting`,
+      action: "Open reporting",
     })
   }
   const who = (v: WorkspaceData["views"][number]) => (lender ? `${v.borrower.name}, ${v.facility.name}` : v.facility.name)

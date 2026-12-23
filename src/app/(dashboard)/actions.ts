@@ -277,6 +277,75 @@ export async function deleteCureAction(id: string): Promise<ActionResult> {
 }
 
 // ---------------------------------------------------------------------------
+// Reporting obligations (information undertakings)
+// ---------------------------------------------------------------------------
+
+export async function saveObligationAction(_prev: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
+  const s = await session()
+  if (!s) return NO_SESSION
+  const id = text(fd, "id", 40)
+  const facilityId = text(fd, "facility_id", 40)
+  if (!facilityId) return { ok: false, message: "Choose the facility." }
+  const label = text(fd, "label", 120)
+  if (!label) return { ok: false, message: "Enter what must be delivered, for example Quarterly management accounts." }
+  const frequency = String(fd.get("frequency") ?? "")
+  if (!FREQUENCIES.includes(frequency)) return { ok: false, message: "Choose how often it is due." }
+  const first = date(fd, "first_period_end")
+  if (!first) return { ok: false, message: "Enter the first period end it applies to." }
+  const dueRaw = String(fd.get("due_days") ?? "").trim()
+  const dueDays = Number(dueRaw)
+  if (!dueRaw || !Number.isInteger(dueDays) || dueDays < 1 || dueDays > 365) return { ok: false, message: "Due must be a whole number of days from 1 to 365 after each period end." }
+  const row = {
+    facility_id: facilityId,
+    label,
+    frequency,
+    first_period_end: toMonthEnd(first),
+    due_days: dueDays,
+    clause_reference: text(fd, "clause_reference", 120),
+    active: id ? fd.get("active") === "on" : true,
+  }
+  const res = id ? await s.db.from("cov_obligations").update(row).eq("id", id) : await s.db.from("cov_obligations").insert(row)
+  if (res.error) return { ok: false, message: dbMessage(res.error) }
+  refresh()
+  return { ok: true, message: id ? "Obligation saved." : "Obligation added. Due dates are worked out from each period end." }
+}
+
+export async function deleteObligationAction(id: string): Promise<ActionResult> {
+  const s = await session()
+  if (!s) return NO_SESSION
+  if (!canManage(s.ctx)) return { ok: false, message: "Only the workspace owner or an admin can delete an obligation. Untick Active to stop tracking it." }
+  const { error } = await s.db.from("cov_obligations").delete().eq("id", id)
+  if (error) return { ok: false, message: dbMessage(error) }
+  refresh()
+  return { ok: true, message: "Obligation deleted." }
+}
+
+export async function recordDeliveryAction(_prev: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
+  const s = await session()
+  if (!s) return NO_SESSION
+  const obligationId = text(fd, "obligation_id", 40)
+  const periodEnd = date(fd, "period_end")
+  const deliveredOn = date(fd, "delivered_on")
+  if (!obligationId || !periodEnd) return { ok: false, message: "Choose the period." }
+  if (!deliveredOn) return { ok: false, message: "Enter the date it was delivered." }
+  if (deliveredOn > todayIso()) return { ok: false, message: "The delivery date can't be in the future." }
+  if (deliveredOn < periodEnd) return { ok: false, message: "The delivery date is before the period end. Check the date." }
+  const { error } = await s.db.from("cov_obligation_deliveries").insert({ obligation_id: obligationId, period_end: periodEnd, delivered_on: deliveredOn, note: longText(fd, "note", 500) })
+  if (error) return { ok: false, message: error.code === "23505" ? "A delivery is already recorded for that period." : dbMessage(error) }
+  refresh()
+  return { ok: true, message: "Delivery recorded." }
+}
+
+export async function deleteDeliveryAction(id: string): Promise<ActionResult> {
+  const s = await session()
+  if (!s) return NO_SESSION
+  const { error } = await s.db.from("cov_obligation_deliveries").delete().eq("id", id)
+  if (error) return { ok: false, message: dbMessage(error) }
+  refresh()
+  return { ok: true, message: "Delivery removed." }
+}
+
+// ---------------------------------------------------------------------------
 // Financial inputs
 // ---------------------------------------------------------------------------
 
