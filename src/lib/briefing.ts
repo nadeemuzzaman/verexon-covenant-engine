@@ -17,7 +17,7 @@ export type BriefingItem = {
   when?: string
 }
 
-export function buildBriefing(data: WorkspaceData, deadlines: Deadline[] = [], obligations: ObligationItem[] = []): BriefingItem[] {
+export function buildBriefing(data: WorkspaceData, deadlines: Deadline[] = [], obligations: ObligationItem[] = [], securityEventsToday = 0): BriefingItem[] {
   const out: BriefingItem[] = []
   const lender = data.ctx.perspective === "lender"
   const borrowerOf = (facilityId: string) => {
@@ -34,6 +34,15 @@ export function buildBriefing(data: WorkspaceData, deadlines: Deadline[] = [], o
       body: `${whose}. ${d.status === "overdue" ? `It was due on ${fmtDate(d.dueDate)}, ${-d.daysLeft} day${d.daysLeft === -1 ? "" : "s"} ago, and no approved certificate is recorded.` : `Due on ${fmtDate(d.dueDate)}. Prepare and approve it before then.`}`,
       href: `/certificates?facility=${d.facilityId}`,
       action: "Open certificates",
+    })
+  }
+  if (securityEventsToday > 0) {
+    out.push({
+      severity: "warning",
+      title: `${securityEventsToday} security event${securityEventsToday === 1 ? "" : "s"} in the last 24 hours`,
+      body: "Limits were reached on sign-in, sign-up, emailed links, imports or share links. Shown to platform admins only.",
+      href: "/admin#security",
+      action: "Open security events",
     })
   }
   for (const o of obligations) {

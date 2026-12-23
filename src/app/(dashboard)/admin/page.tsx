@@ -3,6 +3,8 @@ import { notFound } from "next/navigation"
 import { AdminClient, type AdminUserRow } from "@/components/admin/admin-client"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { getActiveContext } from "@/lib/workspace"
+import { loadSecurityEvents } from "@/lib/security-events"
+import { SecurityAlerts } from "@/components/admin/security-alerts"
 
 export const metadata: Metadata = { title: "Clients and access" }
 
@@ -26,5 +28,6 @@ export default async function AdminPage() {
     facilities: Number(r.facilities ?? 0),
     covenants: Number(r.covenants ?? 0),
   }))
-  return <AdminClient rows={rows} requireApproval={ctx.platform.requireApproval} currentUserId={ctx.user.id} loadError={error?.message ?? null} />
+  const security = await loadSecurityEvents(7)
+  return <AdminClient rows={rows} requireApproval={ctx.platform.requireApproval} currentUserId={ctx.user.id} loadError={error?.message ?? null} alerts={<SecurityAlerts events={security.events} error={security.error} />} />
 }
