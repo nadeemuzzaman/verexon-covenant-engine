@@ -12,7 +12,7 @@ import { redirect } from "next/navigation"
 import { createServerClient } from "@supabase/ssr"
 import type { User } from "@supabase/supabase-js"
 import { authConfig, isEmailAllowed } from "@/lib/auth/config"
-import { serverCookieOptions } from "@/lib/auth/shared-session"
+import { serverCookieOptions, sessionCookieAge } from "@/lib/auth/shared-session"
 
 export async function createSupabaseServerClient() {
   const cfg = authConfig()
@@ -31,7 +31,7 @@ export async function createSupabaseServerClient() {
       setAll(cookiesToSet) {
         try {
           for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options)
+            cookieStore.set(name, value, sessionCookieAge(name, value, options))
           }
         } catch {
           // Called from a Server Component, where cookies are read-only. The

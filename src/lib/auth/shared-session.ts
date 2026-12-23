@@ -89,3 +89,13 @@ export function isAuthCookie(name: string): boolean {
 export function expireHostOnly(name: string): string {
   return `${name}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax`
 }
+
+/**
+ * Keeps the 14-day limit on every write (audit PLAT-10): @supabase/ssr sets its own
+ * 400-day maxAge when it refreshes the session, overriding cookieOptions. Removals
+ * (maxAge 0 or an empty value) pass through unchanged.
+ */
+export function sessionCookieAge<O extends { maxAge?: number } | undefined>(name: string, value: string, options: O): O {
+  if (!isAuthCookie(name) || !value || options?.maxAge === 0) return options
+  return { ...(options ?? {}), maxAge: SHARED_SESSION_MAX_AGE } as O
+}

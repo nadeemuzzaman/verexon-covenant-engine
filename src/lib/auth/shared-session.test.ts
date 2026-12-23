@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest"
-import { browserCookieOptions, expireHostOnly, isAuthCookie, serverCookieOptions, sessionCookieOptions, sharedCookieDomain } from "@/lib/auth/shared-session"
+import { browserCookieOptions, sessionCookieAge, expireHostOnly, isAuthCookie, serverCookieOptions, sessionCookieOptions, sharedCookieDomain } from "@/lib/auth/shared-session"
 
 afterEach(() => {
   delete process.env.NEXT_PUBLIC_SHARED_SESSION
@@ -60,5 +60,15 @@ describe("HttpOnly session cookie (audit CFO-05)", () => {
     expect(o?.domain).toBe(".verexonconsultancy.com")
     expect(o && "httpOnly" in o).toBe(false)
     expect(browserCookieOptions("localhost:3000")).toBeUndefined()
+  })
+})
+
+describe("session cookie age (audit PLAT-10)", () => {
+  it("keeps 14 days on every session write, leaves removals and other cookies alone", () => {
+    expect(sessionCookieAge("sb-abc-auth-token", "x", { maxAge: 400 * 86400, path: "/" })).toEqual({ maxAge: 14 * 86400, path: "/" })
+    expect(sessionCookieAge("sb-abc-auth-token.1", "x", undefined)).toEqual({ maxAge: 14 * 86400 })
+    expect(sessionCookieAge("sb-abc-auth-token", "", { maxAge: 0 })).toEqual({ maxAge: 0 })
+    expect(sessionCookieAge("sb-abc-auth-token", "x", { maxAge: 0 })).toEqual({ maxAge: 0 })
+    expect(sessionCookieAge("theme", "dark", { maxAge: 999 })).toEqual({ maxAge: 999 })
   })
 })
