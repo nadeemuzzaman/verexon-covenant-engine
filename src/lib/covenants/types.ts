@@ -114,6 +114,14 @@ export type Covenant = {
   watchBufferPct: number | null
   equityCureAllowed: boolean
   maxCures: number
+  /**
+   * How the agreement applies an equity cure to a leverage covenant (COV-02):
+   * "ebitda" deems the cure EBITDA of the tested quarter, which then stays in
+   * every later LTM test that includes that quarter; "debt" applies the cash to
+   * reduce (net) debt for that test only. Ignored for other covenants.
+   * Missing means "ebitda", the treatment before this setting existed.
+   */
+  cureType?: CureType
   definition: string | null
   clauseReference: string | null
   active: boolean
@@ -122,6 +130,8 @@ export type Covenant = {
   /** Resolved by the data layer from definitionId. */
   ebitdaDefinition?: EbitdaDefinition | null
 }
+
+export type CureType = "ebitda" | "debt"
 
 export type CureKind = "equity_cure" | "waiver" | "threshold_reset"
 export type Cure = {
@@ -144,6 +154,12 @@ export type DataIssue = {
   /** Where to fix it, in plain words. */
   fix?: string
 }
+
+/** What an applied equity cure was added to or taken from. */
+export type CureTreatment = "ebitda" | "net_debt" | "debt" | "cash" | "equity" | "current_assets"
+
+/** A cure on an earlier test date that still counts as deemed EBITDA. */
+export type CarriedCure = { testDate: string; amount: number; reference: string | null; periodIds: string[] }
 
 export type TestStatus =
   | "pass"
@@ -174,7 +190,12 @@ export type TestResult = {
   notes: string[]
   /** Input periods used (ids), for traceability. */
   periodIds: string[]
-  cureApplied: { kind: CureKind; amount: number | null; reference: string | null } | null
+  cureApplied: { kind: CureKind; amount: number | null; reference: string | null; treatment?: CureTreatment } | null
+  /**
+   * Equity cures on earlier test dates whose deemed EBITDA is still inside this
+   * test's twelve months (COV-01), oldest first. Empty when none.
+   */
+  carriedCures?: CarriedCure[]
   /** Set by the data layer: reasons the result rests on inputs with unreviewed warnings. */
   provisional?: string[]
 }

@@ -259,16 +259,18 @@ export async function prepareForwardCertificateAction(_prev: ActionResult | unde
   if (!built) return { ok: false, message: "That facility wasn't found." }
   if (built.snapshot.results.length === 0) return { ok: false, message: "This facility has no active covenants." }
   if (!built.allAvailable) return { ok: false, message: "Some covenants can't be calculated on that date from the forecast.", details: built.snapshot.results.filter((r) => r.value === null && !r.notes.some((n) => n.startsWith("No "))).map((r) => `${r.label}: ${r.notes[0] ?? "inputs missing"}`) }
-  // One live forward certificate per facility and date: a new run replaces the earlier draft.
-  await s.db.from("cov_certificates").delete().eq("facility_id", facilityId).eq("test_date", testDate).eq("kind", "forecast").eq("status", "draft")
-  const { data, error } = await s.db
-    .from("cov_certificates")
-    .insert({ facility_id: facilityId, test_date: testDate, kind: "forecast", snapshot: built.snapshot, inputs_hash: built.fingerprint, prepared_by: s.ctx.user.id })
-    .select("id")
-    .single()
+  // One live forward certificate per facility and date: the database replaces
+  // the earlier draft and sets every workflow field itself (COV-03).
+  const { data, error } = await s.db.rpc("cov_certificate_prepare", {
+    p_facility: facilityId,
+    p_test_date: testDate,
+    p_kind: "forecast",
+    p_snapshot: built.snapshot,
+    p_inputs_hash: built.fingerprint,
+  })
   if (error) return { ok: false, message: dbMessage(error) }
   refresh()
-  redirect(`/certificates/${data.id}`)
+  redirect(`/certificates/${String(data)}`)
 }
 
 export async function applyForecastAction(_prev: ActionResult | undefined, fd: FormData): Promise<ActionResult> {

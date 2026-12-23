@@ -1,20 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
+import { safeRedirectPath } from "@/lib/auth/safe-next"
 
 // Landing point for Supabase email links (sign-up confirmation, password reset) that use
 // the PKCE "code" flow. Exchanges the one-time code for a session cookie.
 export async function GET(request: NextRequest) {
   const url = request.nextUrl
   const code = url.searchParams.get("code")
-  const nextParam = url.searchParams.get("next") ?? "/dashboard"
-  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/dashboard"
+  // Only same-site paths (PLAT-04): "/\\evil.example" would otherwise resolve to another host.
+  const nextParam = url.searchParams.get("next")
+  const next = nextParam === null ? "/dashboard" : safeRedirectPath(nextParam)
   const isRecovery = next === "/update-password"
 
   if (code) {
     const supabase = await createSupabaseServerClient()
     if (supabase) {
       const { error } = await supabase.auth.exchangeCodeForSession(code)
-      if (!error) return NextResponse.redirect(new URL(next, url.origin))
+      if (!error) {
+        const target = new URL(next, url.origin)
+        return NextResponse.redirect(target.origin === url.origin ? target : new URL("/", url.origin))
+      }
     }
     // Supabase has already confirmed the email before sending the person here.
     // If the link was opened in a different browser from the one used to sign

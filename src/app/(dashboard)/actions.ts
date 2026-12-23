@@ -195,6 +195,10 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
   const equityCure = fd.get("equity_cure_allowed") === "on"
   const maxCures = Number(fd.get("max_cures") ?? 0)
   if (equityCure && (!Number.isInteger(maxCures) || maxCures < 1 || maxCures > 10)) return { ok: false, message: "Enter how many equity cures the facility allows (1 to 10)." }
+  // How the agreement applies a cure to a leverage covenant (COV-02).
+  const cureTypeRaw = String(fd.get("cure_type") ?? "ebitda")
+  if (!["ebitda", "debt"].includes(cureTypeRaw)) return { ok: false, message: "Choose how the agreement applies an equity cure." }
+  const cureType = equityCure && (metric === "net_leverage" || metric === "total_leverage") ? cureTypeRaw : "ebitda"
 
   const row = {
     facility_id: facilityId,
@@ -208,6 +212,7 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
     watch_buffer_pct: buffer.value,
     equity_cure_allowed: equityCure,
     max_cures: equityCure ? maxCures : 0,
+    cure_type: cureType,
     definition: longText(fd, "definition", 4000),
     clause_reference: text(fd, "clause_reference", 120),
     active: fd.get("active") !== "off",
@@ -430,10 +435,8 @@ export async function reviewPeriodAction(id: string, note: string): Promise<Acti
   if (!s) return NO_SESSION
   const clean = note.trim().slice(0, 1000)
   if (clean.length < 3) return { ok: false, message: "Add a short note on what you checked, so the review can be traced." }
-  const { error } = await s.db
-    .from("cov_financials")
-    .update({ reviewed_by: s.ctx.user.id, reviewed_at: new Date().toISOString(), review_note: clean })
-    .eq("id", id)
+  // The database records the reviewer as the signed-in user (COV-03).
+  const { error } = await s.db.rpc("cov_financials_review", { p_id: id, p_note: clean })
   if (error) return { ok: false, message: dbMessage(error) }
   refresh()
   return { ok: true, message: "Marked as reviewed." }
@@ -644,14 +647,17 @@ export async function prepareCertificateAction(_prev: ActionResult | undefined, 
   if (built.snapshot.results.length === 0) return { ok: false, message: "This facility has no active covenants to certify." }
   if (!built.allAvailable) return { ok: false, message: "Some covenants can't be calculated for that date yet. Add the missing financial inputs first.", details: built.snapshot.results.filter((r) => r.status === "not_available" || r.status === "upcoming").map((r) => `${r.label}: ${r.notes[0] ?? "inputs missing"}`) }
   if (built.usedProjection) return { ok: false, message: "A certificate can only use actual figures. One or more inputs for that date are projections." }
-  const { data, error } = await s.db
-    .from("cov_certificates")
-    .insert({ facility_id: facilityId, test_date: testDate, snapshot: built.snapshot, inputs_hash: built.fingerprint, prepared_by: s.ctx.user.id })
-    .select("id")
-    .single()
+  // The database sets every workflow field itself (COV-03).
+  const { data, error } = await s.db.rpc("cov_certificate_prepare", {
+    p_facility: facilityId,
+    p_test_date: testDate,
+    p_kind: "compliance",
+    p_snapshot: built.snapshot,
+    p_inputs_hash: built.fingerprint,
+  })
   if (error) return { ok: false, message: error.code === "23505" ? "A certificate for this facility and date already exists. Open it, or withdraw it first." : dbMessage(error) }
   refresh()
-  redirect(`/certificates/${data.id}`)
+  redirect(`/certificates/${String(data)}`)
 }
 
 export async function transitionCertificateAction(id: string, to: "reviewed" | "approved" | "withdrawn", note: string): Promise<ActionResult> {
@@ -660,6 +666,7 @@ export async function transitionCertificateAction(id: string, to: "reviewed" | "
   const { data: cert } = await s.db.from("cov_certificates").select("facility_id, test_date").eq("id", id).maybeSingle()
   if (!cert) return { ok: false, message: "That certificate wasn't found." }
   let hash: string | null = null
+  let snapshot: unknown = null
   if (to === "approved" || to === "reviewed") {
     // The database checks this fingerprint at review and at approval, so a
     // certificate is never signed off on figures that changed after it was prepared.
@@ -669,8 +676,11 @@ export async function transitionCertificateAction(id: string, to: "reviewed" | "
       return { ok: false, message: `${built.snapshot.openIssues} input period${built.snapshot.openIssues === 1 ? " has" : "s have"} points nobody has reviewed. Review them on the Financial inputs page first.` }
     }
     hash = built.fingerprint
+    // The database also compares the stored results with this fresh
+    // calculation, so a certificate written outside the app can't be signed off (COV-03).
+    snapshot = built.snapshot
   }
-  const { error } = await s.db.rpc("cov_certificate_transition", { p_id: id, p_to: to, p_note: note || null, p_inputs_hash: hash })
+  const { error } = await s.db.rpc("cov_certificate_transition", { p_id: id, p_to: to, p_note: note || null, p_inputs_hash: hash, p_snapshot: snapshot })
   if (error) return { ok: false, message: dbMessage(error) }
   refresh()
   return { ok: true, message: to === "approved" ? "Certificate approved." : to === "reviewed" ? "Marked as reviewed." : "Certificate withdrawn." }
@@ -679,9 +689,9 @@ export async function transitionCertificateAction(id: string, to: "reviewed" | "
 export async function deleteDraftCertificateAction(id: string): Promise<ActionResult> {
   const s = await session()
   if (!s) return NO_SESSION
-  const { error, count } = await s.db.from("cov_certificates").delete({ count: "exact" }).eq("id", id).eq("status", "draft")
+  const { data: deleted, error } = await s.db.rpc("cov_certificate_delete_draft", { p_id: id })
   if (error) return { ok: false, message: dbMessage(error) }
-  if (!count) return { ok: false, message: "Only a draft can be deleted. Withdraw a reviewed or approved certificate instead." }
+  if (!deleted) return { ok: false, message: "Only a draft can be deleted. Withdraw a reviewed or approved certificate instead." }
   refresh()
   redirect("/certificates")
 }

@@ -48,7 +48,9 @@ describe("edge cases in the calculation", () => {
     expect(runTest(c, "2026-12-31", p, [], opts).status).toBe("breach")
   })
   it("stops applying equity cures once the permitted number is used", () => {
-    const p = [...quarters(100, { cash: 0, total_debt: 1600 }), ...["2027-03-31", "2027-06-30"].map((d) => q(d, { ebitda: 100, cash: 0, total_debt: 1600 }))]
+    // Q1 2027 EBITDA is -100 so the March test fails even with the first cure's
+    // 200 still counted as deemed EBITDA (COV-01): 1,600 / (200 + 200) = 4.0x.
+    const p = [...quarters(100, { cash: 0, total_debt: 1600 }), ...[["2027-03-31", -100], ["2027-06-30", 100]].map(([d, e]) => q(d as string, { ebitda: e as number, cash: 0, total_debt: 1600 }))]
     const c = cov({ equityCureAllowed: true, maxCures: 1 })
     const cure = (d: string): Cure => ({ id: d, covenantId: "c1", testDate: d, kind: "equity_cure", amount: 200, resetThreshold: null, reference: null, note: null })
     const cures = [cure("2026-12-31"), cure("2027-03-31")]

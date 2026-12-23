@@ -2,9 +2,9 @@
 // and waivers, status and headroom. Pure functions with no database access,
 // so every number on screen and on a certificate can be re-derived and tested.
 
-import { METRICS, computeMetric } from "./metrics"
-import { addMonths, monthIndex, toMonthEnd } from "./periods"
-import type { Covenant, Cure, FinancialPeriod, Frequency, TestResult, TestStatus } from "./types"
+import { METRICS, computeMetric, type CureApplication } from "./metrics"
+import { addMonths, monthIndex, readableDate, toMonthEnd } from "./periods"
+import type { CarriedCure, Covenant, Cure, CureTreatment, FinancialPeriod, Frequency, TestResult, TestStatus } from "./types"
 
 export const FREQUENCY_MONTHS: Record<Frequency, number> = { monthly: 1, quarterly: 3, semi_annual: 6, annual: 12 }
 export const FREQUENCY_LABEL: Record<Frequency, string> = {
@@ -67,15 +67,88 @@ export type RunOptions = {
   defaultWatchBufferPct: number
 }
 
-/** Runs one covenant at one test date. */
+const LEVERAGE: ReadonlySet<string> = new Set(["net_leverage", "total_leverage"])
+
+/**
+ * Where an equity cure goes for this covenant (COV-02). Leverage covenants
+ * follow the agreement's cure type: deemed EBITDA, or cash applied to reduce
+ * (net) debt. Every other covenant uses the metric's own cure target.
+ */
+export function cureApplication(cov: Pick<Covenant, "metric" | "cureType">): CureApplication | null {
+  const def = METRICS[cov.metric]
+  if (!def.cureTarget) return null
+  if (LEVERAGE.has(cov.metric) && cov.cureType === "debt") return "net_debt"
+  return def.cureTarget
+}
+
+export const CURE_TREATMENT_LABEL: Record<CureTreatment, string> = {
+  ebitda: "as deemed EBITDA",
+  net_debt: "to reduce net debt",
+  debt: "to repay debt",
+  cash: "as cash",
+  equity: "as equity",
+  current_assets: "as cash injected into current assets",
+}
+
+/**
+ * Equity cures on earlier test dates that are still deemed EBITDA at this test
+ * (COV-01): an EBITDA cure counts as EBITDA of the cured quarter, so it stays
+ * in every later LTM window that still contains that quarter. Only a cure that
+ * actually cured its own test carries; a debt cure never carries.
+ */
+function carriedCures(
+  cov: Covenant,
+  testDate: string,
+  periods: FinancialPeriod[],
+  cures: Cure[],
+  opts: RunOptions,
+  memo: Map<string, TestResult>,
+): CarriedCure[] {
+  if (cureApplication(cov) !== "ebitda" || !cov.equityCureAllowed) return []
+  const windowStart = monthIndex(testDate) - 11
+  const dates = [
+    ...new Set(
+      cures
+        .filter((c) => c.covenantId === cov.id && c.kind === "equity_cure" && c.testDate < testDate && monthIndex(c.testDate) >= windowStart)
+        .map((c) => c.testDate),
+    ),
+  ].sort()
+  const out: CarriedCure[] = []
+  for (const d of dates) {
+    const prior = runTestMemo(cov, d, periods, cures, opts, memo)
+    if (prior.status !== "cured" || prior.cureApplied?.kind !== "equity_cure" || prior.cureApplied.treatment !== "ebitda") continue
+    const amount = prior.cureApplied.amount ?? 0
+    if (!amount) continue
+    out.push({ testDate: d, amount, reference: prior.cureApplied.reference, periodIds: prior.periodIds })
+  }
+  return out
+}
+
+function runTestMemo(cov: Covenant, testDate: string, periods: FinancialPeriod[], cures: Cure[], opts: RunOptions, memo: Map<string, TestResult>): TestResult {
+  const key = `${cov.id}|${testDate}`
+  const hit = memo.get(key)
+  if (hit) return hit
+  const r = runTest(cov, testDate, periods, cures, opts, memo)
+  memo.set(key, r)
+  return r
+}
+
+/**
+ * Runs one covenant at one test date. `memo` caches earlier tests of the same
+ * run, which a later test needs to know which cures still carry (COV-01).
+ */
 export function runTest(
   cov: Covenant,
   testDate: string,
   periods: FinancialPeriod[],
   cures: Cure[],
   opts: RunOptions,
+  memo: Map<string, TestResult> = new Map(),
 ): TestResult {
   const def = METRICS[cov.metric]
+  const application = cureApplication(cov)
+  const carried = carriedCures(cov, testDate, periods, cures, opts, memo)
+  const deemedEbitda = carried.map((c) => ({ testDate: c.testDate, amount: c.amount }))
   const forDate = cures.filter((c) => c.covenantId === cov.id && c.testDate === testDate)
   const reset = forDate.find((c) => c.kind === "threshold_reset")
   const waiver = forDate.find((c) => c.kind === "waiver")
@@ -98,9 +171,14 @@ export function runTest(
     operator: def.operator,
   }
 
-  const raw = computeMetric(def, { periods, testDate, threshold, cure: null, definition: cov.ebitdaDefinition })
+  const raw = computeMetric(def, { periods, testDate, threshold, cure: null, definition: cov.ebitdaDefinition, deemedEbitda })
   const isFuture = testDate > opts.today
   const notes = [...raw.notes]
+  for (const c of carried) {
+    notes.push(
+      `LTM EBITDA includes ${c.amount.toLocaleString("en-US")} of deemed EBITDA from the equity cure at the ${readableDate(c.testDate)} test${c.reference ? ` (${c.reference})` : ""}: the cured quarter is still inside these twelve months.`,
+    )
+  }
   if (reset) notes.push(`Threshold reset to ${threshold} for this test${reset.reference ? ` (${reset.reference})` : ""}.`)
 
   if (raw.missing) {
@@ -115,6 +193,7 @@ export function runTest(
       notes: [raw.missing, ...notes],
       periodIds: raw.periodIds,
       cureApplied: null,
+      carriedCures: carried,
     }
   }
 
@@ -128,16 +207,17 @@ export function runTest(
   let outcome = evaluate(raw)
   let cureApplied: TestResult["cureApplied"] = null
 
-  if (!outcome.ok && equityCure && def.cureTarget && equityCure.amount) {
-    const cured = computeMetric(def, { periods, testDate, threshold, cure: { target: def.cureTarget, amount: equityCure.amount }, definition: cov.ebitdaDefinition })
+  if (!outcome.ok && equityCure && application && equityCure.amount) {
+    const cured = computeMetric(def, { periods, testDate, threshold, cure: { target: application, amount: equityCure.amount }, definition: cov.ebitdaDefinition, deemedEbitda })
     const cOutcome = evaluate(cured)
-    cureApplied = { kind: "equity_cure", amount: equityCure.amount, reference: equityCure.reference }
+    const treatment: CureTreatment = application
+    cureApplied = { kind: "equity_cure", amount: equityCure.amount, reference: equityCure.reference, treatment }
     if (cOutcome.ok) {
       result = cured
       outcome = cOutcome
-      notes.push(`Equity cure of ${equityCure.amount.toLocaleString("en-US")} applied${equityCure.reference ? ` (${equityCure.reference})` : ""}.`)
+      notes.push(`Equity cure of ${equityCure.amount.toLocaleString("en-US")} applied ${CURE_TREATMENT_LABEL[treatment]}${equityCure.reference ? ` (${equityCure.reference})` : ""}.`)
     } else {
-      notes.push("The recorded equity cure is not enough to restore compliance.")
+      notes.push(`The recorded equity cure, applied ${CURE_TREATMENT_LABEL[treatment]} as the agreement provides, is not enough to restore compliance.`)
     }
   } else if (!outcome.ok && !cov.equityCureAllowed && recordedCure) {
     notes.push("An equity cure is recorded, but this covenant doesn't allow cures, so it was not applied.")
@@ -169,6 +249,7 @@ export function runTest(
     notes,
     periodIds: result.periodIds,
     cureApplied: status === "cured" ? cureApplied : null,
+    carriedCures: carried,
   }
 }
 
@@ -180,7 +261,8 @@ export function runCovenant(
   opts: RunOptions & { horizonMonths?: number },
 ): TestResult[] {
   const until = addMonths(opts.today, opts.horizonMonths ?? 12)
-  return testDates(cov, until).map((d) => runTest(cov, d, periods, cures, opts))
+  const memo = new Map<string, TestResult>()
+  return testDates(cov, until).map((d) => runTestMemo(cov, d, periods, cures, opts, memo))
 }
 
 export const STATUS_LABEL: Record<TestStatus, string> = {

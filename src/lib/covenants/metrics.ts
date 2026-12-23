@@ -8,7 +8,7 @@
 // the agreement differs, the user records the difference and an adjustment.
 
 import { ebitdaBridge, nettableCash } from "./ebitda"
-import { ltm, pointBalance, selectLtmPeriods } from "./periods"
+import { ltm, pointBalance, readableDate, selectLtmPeriods } from "./periods"
 import type { BalanceField, Component, EbitdaDefinition, FinancialPeriod, FlowField, MetricKey, Operator } from "./types"
 
 export type MetricKind = "ratio" | "amount"
@@ -235,11 +235,20 @@ export type MetricComputation = {
   projected: boolean
 }
 
+/** Where a cure is applied: the metric's own target, or net debt for a debt cure on leverage (COV-02). */
+export type CureApplication = NonNullable<MetricDef["cureTarget"]> | "net_debt"
+
 type Ctx = {
   periods: FinancialPeriod[]
   testDate: string
   threshold: number
-  cure: { target: MetricDef["cureTarget"]; amount: number } | null
+  cure: { target: CureApplication; amount: number } | null
+  /**
+   * Deemed EBITDA from equity cures on earlier test dates whose cured quarter is
+   * still inside this test's twelve months (COV-01). Part of LTM EBITDA itself,
+   * not a cure of this test.
+   */
+  deemedEbitda?: { testDate: string; amount: number }[]
   /** The agreement's own EBITDA definition, when recorded (F12). */
   definition?: EbitdaDefinition | null
 }
@@ -310,6 +319,11 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
     components.push(...bridge.components)
     notes.push(...bridge.notes)
     ebitda = bridge.reported + bridge.adjustments
+    for (const d of ctx.deemedEbitda ?? []) {
+      if (!Number.isFinite(d.amount) || d.amount === 0) continue
+      components.push({ label: `Deemed EBITDA from equity cure dated ${readableDate(d.testDate)}`, value: d.amount })
+      ebitda += d.amount
+    }
     if (ctx.cure?.target === "ebitda" && cureAmt) {
       components.push({ label: "Equity cure (deemed EBITDA)", value: cureAmt })
       ebitda += cureAmt
@@ -327,12 +341,19 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
       const heldCash = def.key === "net_leverage" ? (balances.cash ?? 0) : 0
       const netting = nettableCash(heldCash, ctx.definition)
       const cash = netting.cash
-      const netDebt = debt - cash
+      // A debt cure (COV-02): the cure cash is applied to reduce net debt (net
+      // leverage) or to prepay debt (total leverage), for this test only.
+      const debtCure = ctx.cure?.target === "net_debt" && cureAmt ? cureAmt : 0
+      const netDebt = debt - cash - debtCure
       components.unshift({ label: "Total debt", value: debt, field: "total_debt", basis: "point" })
       if (def.key === "net_leverage") {
         components.splice(1, 0, { label: netting.capped ? "Cash (netting capped by the agreement)" : "Cash", value: cash, field: "cash", basis: "point" })
-        components.splice(2, 0, { label: "Net debt", value: netDebt })
+        let at = 2
+        if (debtCure) components.splice(at++, 0, { label: "Equity cure applied to net debt", value: -debtCure })
+        components.splice(at, 0, { label: "Net debt", value: netDebt })
         if (netting.capped) notes.push(`Cash held is $${Math.round(heldCash).toLocaleString("en-US")}; the agreement lets only $${Math.round(cash).toLocaleString("en-US")} be netted against debt.`)
+      } else if (debtCure) {
+        components.splice(1, 0, { label: "Equity cure applied to repay debt", value: -debtCure }, { label: "Debt after the cure", value: netDebt })
       }
       if (netDebt <= 0) {
         return finish({ value: 0, components, notes: [...notes, "Cash exceeds debt, so net debt is nil."], periodIds, forcedPass: "No net debt.", projected })

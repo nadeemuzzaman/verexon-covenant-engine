@@ -131,6 +131,7 @@ export function toCovenant(r: Row): Covenant {
     watchBufferPct: n(r.watch_buffer_pct),
     equityCureAllowed: Boolean(r.equity_cure_allowed),
     maxCures: Number(r.max_cures ?? 0),
+    cureType: r.cure_type === "debt" ? "debt" : "ebitda",
     definition: s(r.definition),
     clauseReference: s(r.clause_reference),
     active: r.active !== false,

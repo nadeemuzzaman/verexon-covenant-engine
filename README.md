@@ -105,6 +105,7 @@ Adjusted EBITDA = reported EBITDA + permitted adjustments (add-backs). A blank a
 
 ### Cures, waivers and resets
 - **Equity cure**: an amount applied to EBITDA, cash, equity or current assets as the metric defines; limited by the covenant's maximum number of cures, counted in test-date order. A cure beyond the limit is recorded but not applied, and the test says so.
+- **Leverage cure type** (set per covenant, as the agreement provides): *deemed EBITDA* adds the cure to EBITDA of the tested quarter, and that deemed EBITDA stays in every later LTM test whose twelve months still include the cured quarter (the next three quarterly tests), shown as a bridge line; *debt cure* applies the cash to reduce net debt (net leverage) or repay debt (total leverage) for that test only. Only a cure that actually cured its own test carries forward. The certificate notes which treatment was used.
 - **Waiver**: the test is marked **waived**; the value is still shown.
 - **Threshold reset**: an amended threshold for that test date.
 
@@ -188,6 +189,13 @@ Local development: `pnpm install`, then `pnpm dev`. Checks: `pnpm test`, `pnpm e
 | Older copy on his PC | Whether to sync it or keep it as a backup |
 
 ## Release notes
+
+### Audit fixes (23 December 2026, not yet released)
+- Equity cures carry into later LTM tests that still contain the cured quarter (no false breach after a cure); each leverage covenant records whether the agreement uses an EBITDA or a debt cure.
+- Certificates are prepared, deleted and signed off only through database functions; review and approval compare the stored results with a fresh calculation; the lender sees only approved, sent certificates.
+- Financial inputs: the reviewer is always the person who reviewed, flags can't be cleared without changing figures, and "CFO Suite" figures must match CFO Suite.
+- Sample flag fixed at creation; facilities with approved or sent certificates can't be deleted.
+- Safe redirects after sign-in and from email links; Next.js 16.5.3; proprietary licence notice.
 
 ### v1.1 (13 December 2026)
 - Results that rest on unreviewed inputs, including CFO Suite figures with provenance flags, are marked provisional with the reasons shown.

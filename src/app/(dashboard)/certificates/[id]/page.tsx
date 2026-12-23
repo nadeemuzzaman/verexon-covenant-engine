@@ -8,6 +8,7 @@ import { CertificateDocument } from "@/components/covenants/certificate-document
 import { CertificateMessageForm, SubmitCertificateButton } from "@/components/covenants/release-forms"
 import { getWorkspaceData, toCertificate } from "@/lib/data"
 import { buildCertificate } from "@/lib/certificates"
+import { sameCertifiedContent } from "@/lib/certificate-content"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { fmtDate } from "@/lib/covenants/format"
 import { canManage, productTitle } from "@/lib/workspace"
@@ -48,7 +49,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
   let changed = false
   if ((cert.status === "draft" || cert.status === "reviewed") && !forecast) {
     const now = await buildCertificate(cert.facilityId, cert.testDate)
-    changed = !now || now.fingerprint !== cert.inputsHash
+    changed = !now || now.fingerprint !== cert.inputsHash || !sameCertifiedContent(snap, now.snapshot)
   }
 
   return (

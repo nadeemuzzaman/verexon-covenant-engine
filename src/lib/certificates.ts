@@ -49,12 +49,17 @@ export async function buildCertificate(
     signatory: { name: data.ctx.signatoryName, title: data.ctx.signatoryTitle },
     ...(forecast ? { forecast: { scenario: forecast.scenario, drivers: forecast.drivers, note: forecast.note } } : {}),
   }
+  // Earlier cures decide this test too: whether a cure here is within the
+  // limit, and which earlier EBITDA cures still count as deemed EBITDA
+  // (COV-01). So the fingerprint covers every cure up to the test date and the
+  // periods behind each carried cure.
+  const carriedIds = new Set(results.flatMap((r) => (r.carriedCures ?? []).flatMap((c) => c.periodIds)))
+  const carriedPeriods = periods.filter((p) => carriedIds.has(p.id) && !usedIds.has(p.id))
   const fingerprint = hashInputs({
     covenants: covenants.map((c) => ({ ...c })),
-    cures: data.cures.filter((k) => covenants.some((c) => c.id === k.covenantId) && k.testDate === testDate),
-    periods: used.map((p) => ({ id: p.id, end: p.periodEnd, m: p.periodMonths, v: p.values, proj: p.isProjection, adj: p.adjustments ?? [] })),
+    cures: data.cures.filter((k) => covenants.some((c) => c.id === k.covenantId) && k.testDate <= testDate),
+    periods: [...used, ...carriedPeriods].map((p) => ({ id: p.id, end: p.periodEnd, m: p.periodMonths, v: p.values, proj: p.isProjection, adj: p.adjustments ?? [] })),
     ...(forecast ? { scenario: forecast.scenario, drivers: forecast.drivers } : {}),
   })
   return { snapshot, fingerprint, data, usedProjection: used.some((p) => p.isProjection), allAvailable: results.every((r) => r.status !== "not_available" && r.status !== "upcoming") }
 }
-

@@ -4,6 +4,7 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { isEmailAllowed } from "@/lib/auth/config"
+import { safeRedirectPath } from "@/lib/auth/safe-next"
 import { isPwnedPassword, PWNED_MESSAGE } from "@/lib/auth/pwned"
 import { clientIp, minutes, rateBlocked, rateHit } from "@/lib/rate-limit"
 
@@ -14,9 +15,9 @@ export type AuthFormState =
 const NOT_CONFIGURED = "Sign-in isn't configured on this deployment yet. Contact your Verexon advisor."
 
 function safeNext(next: FormDataEntryValue | null): string {
-  const v = typeof next === "string" ? next : ""
-  // Only same-site relative paths; never an absolute or protocol-relative URL.
-  return v.startsWith("/") && !v.startsWith("//") ? v : "/dashboard"
+  // Only same-site paths: no "//", "/\\", schemes, control characters or encoded variants (PLAT-04).
+  if (next === null || next === "") return "/dashboard"
+  return safeRedirectPath(next)
 }
 
 async function siteOrigin(): Promise<string> {

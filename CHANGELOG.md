@@ -69,6 +69,8 @@ All notable changes to this project will be documented in this file.
 
 ## [1.0.0] - 2026-04-13
 
+History of the third-party starter template this product began from (see THIRD_PARTY_NOTICES.md). None of it is a licence grant for this product.
+
 ### Added
 
 - **Dashboard** — Financial overview chart with datepicker, animated wallet cards (auto-swap + click), quick transfer with send simulation, monthly spending limit, money movement with period filters, recent transactions with company logos
@@ -93,7 +95,4 @@ All notable changes to this project will be documented in this file.
 ### Infrastructure
 
 - GitHub Actions CI (build + type check + lint)
-- GitHub Sponsors + Buy Me a Coffee funding
-- Template repository enabled
-- MIT License
 - Professional README with badges, showcase image, sponsor section

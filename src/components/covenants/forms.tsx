@@ -239,6 +239,18 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
             <Input id="c-maxcures" name="max_cures" type="number" min={1} max={10} defaultValue={covenant?.maxCures || 2} />
           </Field>
         )}
+        {cure && (metric === "net_leverage" || metric === "total_leverage") && (
+          <Field
+            label="The agreement applies a cure"
+            htmlFor="c-curetype"
+            hint="As deemed EBITDA, the cure also counts in the next three quarterly tests while the cured quarter is in the twelve months. Applied to debt, it reduces debt for that test only."
+          >
+            <select id="c-curetype" name="cure_type" className={selectCls} defaultValue={covenant?.cureType ?? "ebitda"}>
+              <option value="ebitda">As deemed EBITDA (EBITDA cure)</option>
+              <option value="debt">{metric === "net_leverage" ? "To reduce net debt (debt or cash cure)" : "To repay debt (debt cure)"}</option>
+            </select>
+          </Field>
+        )}
       </div>
       {covenant && (
         <label className="flex items-center gap-2 text-sm">
