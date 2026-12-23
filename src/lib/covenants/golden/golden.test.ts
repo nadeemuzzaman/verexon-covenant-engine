@@ -134,9 +134,35 @@ describe("golden packs: missing period", () => {
 })
 
 describe("golden packs: mixed currencies", () => {
-  it("refuses a sheet whose units are in another currency", () => {
+  it("converts a dirham sheet at the fixed peg and says so", () => {
     const r = run(PACKS.otherCurrencyUnits.csv)
-    expect(r.errors.join(" ")).toMatch(/AED.*USD/)
+    expect(r.errors).toEqual([])
+    expect(r.parsed.conversion?.currency).toBe("AED")
+    expect(r.periods[0].values.revenue).toBeCloseTo(1_000_000 / 3.6725, 1)
+    expect(r.warnings.join(" ")).toMatch(/AED converted to USD.*3\.6725 \(fixed peg\)/)
+    // Ratios don't change with one rate.
+    expect(r.results.net_leverage.value).toBeCloseTo(2.6)
+  })
+  it("asks for a rate when the currency has no peg", () => {
+    const r = run(PACKS.floatingNoRate.csv)
+    expect(r.errors.join(" ")).toMatch(/no exchange rate.*Rate per USD/)
+  })
+  it("uses the average rate for profit and loss and the closing rate for balances", () => {
+    const r = run(PACKS.floatingWithRates.csv)
+    expect(r.errors).toEqual([])
+    const q4 = r.periods[3].values
+    expect(q4.ebitda).toBeCloseTo(250 / 280, 2)
+    expect(q4.total_debt).toBeCloseTo(3000 / 250, 2)
+  })
+  it("catches a rate typed upside down", () => {
+    const r = run(PACKS.invertedRate.csv)
+    expect(r.errors[0]).toMatch(/looks upside down/)
+  })
+  it("refuses dollar marks in a sheet kept in another currency, and unclear currency names", () => {
+    const usdCell = run("Currency,AED\n" + PACKS.clean.csv.replace("Cash,400,400,400,400", "Cash,400,400,400,$400"))
+    expect(usdCell.errors.join(" ")).toMatch(/marked US dollars in a sheet kept in AED/)
+    const riyals = run("Units,riyals thousands\n" + PACKS.clean.csv)
+    expect(riyals.errors.join(" ")).toMatch(/more than one currency/)
   })
   it("refuses a single cell in another currency, naming it", () => {
     const r = run(PACKS.otherCurrencyCell.csv)

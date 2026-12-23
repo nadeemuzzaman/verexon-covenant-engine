@@ -41,8 +41,9 @@ export async function GET() {
     "7. EBITDA adjustments: only items the facility agreement permits. Large adjustments are flagged for review.",
     "8. Total debt: all financial debt, including the facility being tested, shareholder loans if the agreement counts them, and leases if it does.",
     "9. Keep the labels in column A as they are. Rows with labels the engine doesn't recognise are listed after upload and not imported.",
+    "10. Currency: figures are read as US dollars. For books in another currency, add a row labelled Currency with its code (for example AED or PKR) under Units. AED, SAR, QAR, OMR, BHD and JOD convert at their fixed US dollar peg. Any other currency needs a row labelled Rate per USD (units of the currency per 1 US dollar) with one rate per period, or Average rate and Closing rate rows if the agreement converts profit and loss and balances at different rates.",
     "",
-    "All amounts are in US dollars.",
+    "Tests and certificates are always in US dollars. The rates used are shown after upload and kept with each period's source.",
   ]) guide.addRow([line])
   guide.getRow(1).font = { bold: true, size: 13 }
 

@@ -10,6 +10,8 @@
 //   Revenue           | 1,250      | 1,310      | ...
 //   ...
 
+import { isCurrency } from "../currencies"
+import { FLOW_FIELDS } from "./types"
 import { isIsoDate, toMonthEnd, readableDate } from "./periods"
 import type { FinancialField } from "./types"
 
@@ -30,6 +32,23 @@ export type ParseResult = {
   problems: ParseProblem[]
   units: "full" | "thousands" | "millions"
   unrecognisedRows: string[]
+  /** Set when the sheet was in another currency and was converted to USD. */
+  conversion?: { currency: string; note: string } | null
+}
+
+/** Fixed US dollar pegs: units of the currency per 1 USD, set by each central bank. */
+export const USD_PEGS: Record<string, number> = { AED: 3.6725, SAR: 3.75, QAR: 3.64, OMR: 0.3845, BHD: 0.376, JOD: 0.709 }
+
+/** Currency named in words or a code, or null. Ambiguous names return "ambiguous". */
+function currencyOf(text: string): string | "ambiguous" | null {
+  const t = text.toLowerCase()
+  const code = t.match(/\b([a-z]{3})\b/g)?.map((c) => c.toUpperCase()).find((c) => isCurrency(c))
+  if (code) return code
+  if (/\bdirhams?\b|\bdhs?\b/.test(t)) return "AED"
+  if (/\beuros?\b|€/.test(t)) return "EUR"
+  if (/\bpounds? sterling\b|\bpounds?\b|£/.test(t)) return "GBP"
+  if (/\briyals?\b|\brials?\b|\brupees?\b|\brs\b|\bdinars?\b/.test(t)) return "ambiguous"
+  return null
 }
 
 /** Accepted row labels for each field (lower case, punctuation ignored). */
@@ -203,16 +222,43 @@ export function parseInputSheet(rows: Cell[][]): ParseResult {
   const projRow = findRow("projection", "forecast", "is projection", "projected")
   const unitsRow = findRow("units", "unit", "amounts in")
 
+  const currencyRow = findRow("currency", "reporting currency", "ccy", "currency of figures")
+  const avgRateRow = findRow("average rate", "avg rate", "average fx rate", "average exchange rate", "average rate per usd")
+  const closeRateRow = findRow("closing rate", "period end rate", "closing fx rate", "closing exchange rate", "spot rate", "closing rate per usd")
+  const rateRow = findRow("rate per usd", "exchange rate", "fx rate", "rate to usd", "usd rate", "rate")
+
+  let sheetCurrency = "USD"
+  const setCurrency = (text: string, where: string) => {
+    const c = currencyOf(text)
+    if (c === null) return
+    if (c === "ambiguous") {
+      problems.push({ severity: "error", where, message: `"${text.trim()}" could be more than one currency. Write its three-letter code, for example SAR, QAR, PKR or INR.` })
+      return
+    }
+    if (c !== "USD" && sheetCurrency !== "USD" && c !== sheetCurrency) {
+      problems.push({ severity: "error", where, message: `The sheet names two currencies, ${sheetCurrency} and ${c}. Keep one currency per sheet.` })
+      return
+    }
+    sheetCurrency = c
+  }
+  if (currencyRow >= 0) {
+    const raw = String(rows[currencyRow][1] ?? "").trim()
+    if (raw) {
+      setCurrency(raw, `Row ${currencyRow + 1}`)
+      if (currencyOf(raw) === null) problems.push({ severity: "error", where: `Row ${currencyRow + 1}`, message: `Currency "${raw}" isn't one Covenant Engine converts. Use a three-letter code such as USD, AED, SAR or PKR.` })
+    }
+  }
+
   if (unitsRow >= 0) {
     // Keep words in brackets here: "USD (000)" means thousands.
-    const u = String(rows[unitsRow][1] ?? "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()
-    const otherCcy = u.match(/\b(aed|sar|pkr|eur|gbp|inr|qar|kwd|omr|bhd|egp|rs|rupees?|dirhams?|riyals?|euros?|pounds?)\b/)
-    if (otherCcy) {
-      problems.push({ severity: "error", where: `Row ${unitsRow + 1}`, message: `Units say the figures are in ${otherCcy[1].toUpperCase()}. Covenant tests run in USD: convert the figures first, or bring them in through the CFO Suite import, which converts at the daily rate.` })
-    } else if (/\b(thousands?|000s?|k|usd 000|usd000|000 usd)\b/.test(u) || u === "000") units = "thousands"
-    else if (/\b(millions?|mn|mm|m)\b/.test(u)) units = "millions"
-    else if (u === "" || u === "full" || u === "full figures" || u === "units" || u === "usd" || u === "us dollars" || u === "dollars") units = "full"
-    else problems.push({ severity: "error", where: `Row ${unitsRow + 1}`, message: `Units "${rows[unitsRow][1]}" isn't recognised. Use full, thousands or millions.` })
+    const rawUnits = String(rows[unitsRow][1] ?? "")
+    const u = rawUnits.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()
+    setCurrency(rawUnits, `Row ${unitsRow + 1}`)
+    const scale = u.replace(/\b(usd|us dollars?|dollars?|[a-z]{3})\b/g, (w) => (["000", "mn", "mm", "k"].includes(w) ? w : isCurrency(w.toUpperCase()) || /dollar/.test(w) ? "" : w)).replace(/\b(dirhams?|riyals?|rials?|rupees?|rs|dinars?|euros?|pounds?|sterling|dhs?)\b/g, "").replace(/\s+/g, " ").trim()
+    if (/\b(thousands?|000s?|k)\b/.test(scale) || scale === "000") units = "thousands"
+    else if (/\b(millions?|mn|mm|m)\b/.test(scale)) units = "millions"
+    else if (scale === "" || scale === "full" || scale === "full figures" || scale === "units" || scale === "in") units = "full"
+    else problems.push({ severity: "error", where: `Row ${unitsRow + 1}`, message: `Units "${rawUnits}" isn't recognised. Use full, thousands or millions.` })
   }
 
   const header = rows[endRow]
@@ -291,7 +337,7 @@ export function parseInputSheet(rows: Cell[][]): ParseResult {
   const fieldRows = new Map<FinancialField, number>()
 
   for (let r = 0; r < rows.length; r++) {
-    if (r === endRow || r === monthsRow || r === projRow || r === unitsRow) continue
+    if ([endRow, monthsRow, projRow, unitsRow, currencyRow, avgRateRow, closeRateRow, rateRow].includes(r)) continue
     const label = labelOf(rows[r])
     if (!label) continue
     const field = matchField(label)
@@ -306,7 +352,15 @@ export function parseInputSheet(rows: Cell[][]): ParseResult {
     }
     fieldRows.set(field, r)
     for (const col of kept) {
-      const { value, error, footnote } = parseAmount(rows[r][col.idx])
+      let cell = rows[r][col.idx]
+      if (sheetCurrency !== "USD" && typeof cell === "string") {
+        if (/\$|\busd\b/i.test(cell)) {
+          problems.push({ severity: "error", where: `${colName(col.idx)}${r + 1}`, message: `${label}: "${cell}" is marked US dollars in a sheet kept in ${sheetCurrency}. Use one currency per sheet.` })
+          continue
+        }
+        cell = cell.replace(new RegExp(`\\b${sheetCurrency}\\b`, "i"), "").trim()
+      }
+      const { value, error, footnote } = parseAmount(cell)
       if (error) {
         problems.push({ severity: "error", where: `${colName(col.idx)}${r + 1}`, message: `${label}: ${error}.` })
         continue
@@ -326,11 +380,71 @@ export function parseInputSheet(rows: Cell[][]): ParseResult {
     problems.push({ severity: "warning", where: "Column A", message: `Not imported (label not recognised): ${unrecognisedRows.slice(0, 8).join(", ")}${unrecognisedRows.length > 8 ? "…" : ""}.` })
   }
 
+  let conversion: ParseResult["conversion"] = null
+  if (sheetCurrency !== "USD" && !problems.some((p) => p.severity === "error")) {
+    const peg = USD_PEGS[sheetCurrency]
+    const rateAt = (row: number, c: number): number | null => {
+      if (row < 0) return null
+      const { value, error } = parseAmount(rows[row]?.[c] ?? null)
+      if (error || value === null) return null
+      return value
+    }
+    const used: string[] = []
+    for (const col of kept) {
+      const single = rateAt(rateRow, col.idx)
+      let avg = rateAt(avgRateRow, col.idx) ?? single
+      let close = rateAt(closeRateRow, col.idx) ?? single
+      const where = `Column ${colName(col.idx)}`
+      if (avg === null && close === null && peg) {
+        avg = close = peg
+      }
+      if (avg === null || close === null) {
+        problems.push({
+          severity: "error",
+          where,
+          message: `The figures are in ${sheetCurrency} and there is no exchange rate for ${readableDate(col.periodEnd)}. Add a "Rate per USD" row (${sheetCurrency} per 1 US dollar), or "Average rate" and "Closing rate" rows if the agreement converts the profit and loss and the balance sheet at different rates.`,
+        })
+        continue
+      }
+      let bad = false
+      for (const [kind, rate] of [["average", avg], ["closing", close]] as const) {
+        if (!(rate > 0)) {
+          problems.push({ severity: "error", where, message: `The ${kind} rate must be above zero.` })
+          bad = true
+        } else if (peg && Math.abs(rate / peg - 1) > 0.02) {
+          const inverted = Math.abs(1 / rate / peg - 1) <= 0.02
+          problems.push({
+            severity: "error",
+            where,
+            message: inverted
+              ? `The ${kind} rate ${rate} looks upside down: ${sheetCurrency} is pegged at ${peg} per US dollar. Enter ${sheetCurrency} per 1 US dollar.`
+              : `The ${kind} rate ${rate} is far from the ${sheetCurrency} peg of ${peg} per US dollar. Check the rate.`,
+          })
+          bad = true
+        }
+      }
+      if (bad) continue
+      const v = values.get(col.idx) as Partial<Record<FinancialField, number | null>>
+      for (const [f, amount] of Object.entries(v) as [FinancialField, number | null][]) {
+        if (amount === null || amount === undefined) continue
+        const rate = (FLOW_FIELDS as readonly string[]).includes(f) ? avg : close
+        v[f] = Math.round((amount / rate) * 100) / 100
+      }
+      const pegNote = peg && avg === peg && close === peg && rateAt(rateRow, col.idx) === null && rateAt(avgRateRow, col.idx) === null ? " (fixed peg)" : ""
+      used.push(avg === close ? `${readableDate(col.periodEnd)} at ${avg}${pegNote}` : `${readableDate(col.periodEnd)} at ${avg} average, ${close} closing`)
+    }
+    if (used.length) {
+      const note = `${sheetCurrency} converted to USD (${sheetCurrency} per 1 USD): ${used.join("; ")}`
+      conversion = { currency: sheetCurrency, note }
+      problems.push({ severity: "warning", where: "Whole sheet", message: `${note}. Profit and loss lines use the average rate and balances the closing rate. Check the rates match the facility agreement.` })
+    }
+  }
+
   const periods: ParsedPeriod[] = kept
     .filter((c) => !problems.some((p) => p.severity === "error" && p.where.startsWith(`Column ${colName(c.idx)}`)))
     .map((c) => ({ periodEnd: c.periodEnd, periodMonths: c.months, isProjection: c.projection, values: values.get(c.idx) ?? {}, column: colName(c.idx) }))
 
-  return { periods, problems, units, unrecognisedRows }
+  return { periods, problems, units, unrecognisedRows, conversion }
 }
 
 /** Splits CSV text into rows, honouring quotes. */
