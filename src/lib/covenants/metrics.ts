@@ -14,7 +14,7 @@ import "server-only"
 import { ebitdaBridge, nettableCash, testDateClaims } from "./ebitda"
 import { fieldLabel, ltm, monthIndex, pointBalance, readableDate, selectLtmPeriods } from "./periods"
 import { METRIC_LABELS, type MetricFormHint, type MetricLabel } from "./metrics-labels"
-import type { BalanceField, Component, EbitdaDefinition, FinancialPeriod, FlowField, MetricKey } from "./types"
+import type { LeaseBasis, BalanceField, Component, EbitdaDefinition, FinancialPeriod, FlowField, MetricKey } from "./types"
 
 export type { MetricFormHint, MetricKind } from "./metrics-labels"
 
@@ -70,7 +70,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
   },
   fccr: {
     ...METRIC_LABELS.fccr,
-    formula: "(LTM adjusted EBITDA - LTM cash taxes - LTM capex) / (LTM interest + LTM scheduled principal + LTM lease payments)",
+    formula: "(LTM adjusted EBITDA - LTM cash taxes - LTM capex) / (LTM interest + LTM scheduled principal + LTM lease payments), with rent counted once: added back on the EBITDAR basis, principal element only under IFRS 16",
     purpose: "Like debt service cover, but also counts lease and rent payments as fixed charges.",
     typical: "1.0x to 1.25x.",
     flows: ["ebitda", "ebitda_addbacks", "taxes_paid", "capex", "interest_expense", "scheduled_principal", "lease_payments"],
@@ -194,6 +194,8 @@ type Ctx = {
   definition?: EbitdaDefinition | null
   /** Closing date from which finance charges are annualised (COV-27). */
   annualiseFrom?: string | null
+  /** Fixed charge cover only: how rent and leases sit in the figures (COV-39). */
+  leaseBasis?: LeaseBasis | null
 }
 
 /**
@@ -419,19 +421,29 @@ export function computeMetric(def: MetricDef, ctx: Ctx): MetricComputation {
       const rawCapex = flows.capex ?? 0
       const taxes = Math.max(rawTaxes, 0)
       const capex = Math.max(rawCapex, 0)
-      const cfads = ebitda - taxes - capex
       const interest = flows.interest_expense ?? 0
       const principal = flows.scheduled_principal ?? 0
       const leases = def.key === "fccr" ? (flows.lease_payments ?? 0) : 0
+      // COV-39: rent is counted once. EBITDAR basis (EBITDA after rent, frozen GAAP):
+      // rent is added back to cash flow and counted as a fixed charge. IFRS 16
+      // basis (EBITDA before lease costs, lease interest inside interest): the lease
+      // payments line holds the principal element only.
+      const basis = def.key === "fccr" ? (ctx.leaseBasis ?? null) : null
+      const rentAddBack = basis === "ebitdar" && leases > 0 ? leases : 0
+      const cfads = ebitda + rentAddBack - taxes - capex
       const negService = [["Interest", interest], ["Scheduled principal", principal], ["Lease payments", leases]].filter(([, v]) => (v as number) < 0).map(([l]) => l)
       if (negService.length) return finish({ missing: `${negService.join(" and ")} ${negService.length === 1 ? "is" : "are"} negative over the twelve months. Check the sign: debt service is entered as positive numbers.`, notes, periodIds, projected })
       const service = interest + principal + leases
+      if (rentAddBack) components.push({ label: "LTM rent added back (EBITDAR)", value: rentAddBack, field: "lease_payments", basis: "ltm" })
       components.push({ label: "LTM cash taxes", value: -taxes, field: "taxes_paid", basis: "ltm" })
       components.push({ label: "LTM capex", value: -capex, field: "capex", basis: "ltm" })
       components.push({ label: "Cash flow available", value: cfads })
       components.push({ label: flowLabel("interest_expense", "LTM interest"), value: interest, field: "interest_expense", basis: "ltm" })
       components.push({ label: flowLabel("scheduled_principal", "LTM scheduled principal"), value: principal, field: "scheduled_principal", basis: "ltm" })
-      if (def.key === "fccr") components.push({ label: "LTM lease payments", value: leases, field: "lease_payments", basis: "ltm" })
+      if (def.key === "fccr") components.push({ label: basis === "ebitdar" ? "LTM rent" : basis === "ifrs16" ? "LTM lease principal (lease interest is in interest)" : "LTM lease payments", value: leases, field: "lease_payments", basis: "ltm" })
+      if (def.key === "fccr" && basis === "ebitdar") notes.push("EBITDAR basis: EBITDA is stated after rent, so rent is added back to cash flow and counted once as a fixed charge.")
+      if (def.key === "fccr" && basis === "ifrs16") notes.push("IFRS 16 basis: EBITDA is before lease costs and lease interest is inside interest, so only the principal element of lease payments is a further fixed charge. Enter lease payments as the principal element.")
+      if (def.key === "fccr" && basis === null && leases > 0) notes.push("The lease basis isn't set on this covenant, so lease payments are counted as a fixed charge with nothing added back. If EBITDA is stated after rent, choose the EBITDAR basis; under IFRS 16, enter only the principal element of lease payments.")
       components.push({ label: def.key === "fccr" ? "Fixed charges" : "Debt service", value: service })
       if (rawCapex < 0 || rawTaxes < 0) notes.push(`${rawCapex < 0 && rawTaxes < 0 ? "Capex and taxes are" : rawCapex < 0 ? "Capex is" : "Taxes are"} negative over the twelve months, so ${rawCapex < 0 && rawTaxes < 0 ? "they are" : "it is"} counted as nil here. Enter cash outflows as positive numbers.`)
       if (service <= 0) return finish({ value: null, components, notes, periodIds, forcedPass: "No debt service in the period.", projected })

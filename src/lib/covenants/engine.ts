@@ -209,7 +209,7 @@ export function runTest(
   }
 
   const annualiseFrom = cov.annualiseFrom ?? null
-  const raw = computeMetric(def, { periods, testDate, threshold, cure: null, definition: cov.ebitdaDefinition, deemedEbitda, annualiseFrom })
+  const raw = computeMetric(def, { periods, testDate, threshold, cure: null, definition: cov.ebitdaDefinition, deemedEbitda, annualiseFrom, leaseBasis: cov.leaseBasis ?? null })
   const isFuture = testDate > opts.today
   const notes = [...raw.notes]
   for (const c of carried) {
@@ -246,7 +246,7 @@ export function runTest(
   let cureApplied: TestResult["cureApplied"] = null
 
   if (!outcome.ok && equityCure && application && equityCure.amount) {
-    const cured = computeMetric(def, { periods, testDate, threshold, cure: { target: application, amount: equityCure.amount }, definition: cov.ebitdaDefinition, deemedEbitda, annualiseFrom })
+    const cured = computeMetric(def, { periods, testDate, threshold, cure: { target: application, amount: equityCure.amount }, definition: cov.ebitdaDefinition, deemedEbitda, annualiseFrom, leaseBasis: cov.leaseBasis ?? null })
     const cOutcome = evaluate(cured)
     // A debt cure on total leverage repays debt; on net leverage it reduces net
     // debt (COV-R3-06: the note now says what the bridge shows).
@@ -263,7 +263,7 @@ export function runTest(
       // COV-R3-06: say where the cure left the ratio and how far short it fell.
       const dollars = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) ? `$${Math.round(n).toLocaleString("en-US")}` : "n/a")
       const after = cured.value !== null && !cured.forcedBreach ? ` The result after the cure is ${fmtMetric(cov.metric, cured.value, dollars)} against a ${def.operator === "max" ? "maximum" : "minimum"} of ${fmtMetric(cov.metric, threshold, dollars)}.` : ""
-      const needed = cureNeeded((amount) => evaluate(computeMetric(def, { periods, testDate, threshold, cure: { target: application, amount }, definition: cov.ebitdaDefinition, deemedEbitda, annualiseFrom })).ok, equityCure.amount)
+      const needed = cureNeeded((amount) => evaluate(computeMetric(def, { periods, testDate, threshold, cure: { target: application, amount }, definition: cov.ebitdaDefinition, deemedEbitda, annualiseFrom, leaseBasis: cov.leaseBasis ?? null })).ok, equityCure.amount)
       const short = needed !== null ? ` A cure of at least ${needed.toLocaleString("en-US")} (${(needed - equityCure.amount).toLocaleString("en-US")} more) would have been needed.` : " No cure amount would restore compliance on these figures."
       notes.push(`The recorded equity cure of ${equityCure.amount.toLocaleString("en-US")}, applied ${CURE_TREATMENT_LABEL[treatment]} as the agreement provides, is not enough to restore compliance.${after}${short}`)
     }

@@ -155,6 +155,8 @@ export function toCovenant(r: Row): Covenant {
     ...(r.no_consecutive_cures === true ? { noConsecutiveCures: true } : {}),
     // COV-R3-06: present only when the cure stays in its own period.
     ...(r.cure_carry_forward === false ? { cureCarryForward: false } : {}),
+    // COV-39: present only when set.
+    ...(r.lease_basis === "ebitdar" || r.lease_basis === "ifrs16" ? { leaseBasis: r.lease_basis } : {}),
     ...(typeof r.annualise_from === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.annualise_from) ? { annualiseFrom: r.annualise_from.slice(0, 10) } : {}),
     definition: s(r.definition),
     clauseReference: s(r.clause_reference),

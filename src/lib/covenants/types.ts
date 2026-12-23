@@ -123,6 +123,14 @@ export type EbitdaDefinition = {
 
 export type StepDown = { effectiveFrom: string; threshold: number }
 
+/**
+ * How rent and leases sit in the figures for fixed charge cover (COV-39).
+ * ebitdar: EBITDA is after rent (frozen GAAP); rent is added back and counted once
+ * as a fixed charge. ifrs16: EBITDA is before lease costs and lease interest is in
+ * interest; lease payments hold the principal element only.
+ */
+export type LeaseBasis = "ebitdar" | "ifrs16"
+
 export type Covenant = {
   id: string
   facilityId: string
@@ -156,6 +164,8 @@ export type Covenant = {
    * (COV-R3-06). Missing means it carries, as for leverage (COV-01).
    */
   cureCarryForward?: boolean
+  /** Fixed charge cover only (COV-39). Missing: not set (lease payments counted as entered). */
+  leaseBasis?: LeaseBasis | null
   /**
    * Closing date of the facility (COV-27). For test dates whose twelve months
    * start before it, finance charges (and for debt service and fixed charge

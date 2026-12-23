@@ -211,6 +211,10 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
   const carryRaw = String(fd.get("cure_carry") ?? "carry")
   if (!["carry", "own_period"].includes(carryRaw)) return { ok: false, message: "Choose whether a cure counts in later tests." }
   const cureCarryForward = !(equityCure && usesFinance && carryRaw === "own_period")
+  // COV-39: how rent and leases sit in the figures (fixed charge cover only).
+  const leaseRaw = String(fd.get("lease_basis") ?? "")
+  if (!["", "ebitdar", "ifrs16"].includes(leaseRaw)) return { ok: false, message: "Choose how rent and leases sit in the figures." }
+  const leaseBasis = metric === "fccr" && leaseRaw ? leaseRaw : null
 
   const row = {
     facility_id: facilityId,
@@ -227,6 +231,7 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
     cure_type: cureType,
     no_consecutive_cures: noConsecutive,
     cure_carry_forward: cureCarryForward,
+    lease_basis: leaseBasis,
     annualise_from: annualiseFrom,
     definition: longText(fd, "definition", 4000),
     clause_reference: text(fd, "clause_reference", 120),

@@ -283,6 +283,19 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
           >
             <Input id="c-annualise" name="annualise_from" type="date" defaultValue={covenant?.annualiseFrom ?? ""} />
           </Field>
+          {metric === "fccr" && (
+            <Field
+              label="Rent and leases in the figures"
+              htmlFor="c-leasebasis"
+              hint="So rent is counted once. EBITDAR: EBITDA is after rent; rent is added back and counted as a fixed charge. IFRS 16: EBITDA is before lease costs and lease interest is in interest; enter only the principal element as lease payments."
+            >
+              <select id="c-leasebasis" name="lease_basis" className={selectCls} defaultValue={covenant?.leaseBasis ?? ""}>
+                <option value="">Not set: lease payments as entered</option>
+                <option value="ebitdar">EBITDA is after rent (EBITDAR, frozen GAAP)</option>
+                <option value="ifrs16">EBITDA is before lease costs (IFRS 16)</option>
+              </select>
+            </Field>
+          )}
         </div>
       )}
       {covenant && (
