@@ -1,33 +1,40 @@
 import type { Metadata } from "next";
-import { Manrope, DM_Sans, EB_Garamond, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { ThemeProvider } from "next-themes";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 import "./globals.css";
 
 // Verexon Design System v0: Manrope for UI text, DM Sans for display (titles,
-// KPI values, chart titles). Self-hosted by next/font at build time.
-const manrope = Manrope({
+// KPI values, chart titles). The font files (latin, variable weight, SIL Open
+// Font License) live in ./fonts so builds never depend on reaching Google Fonts.
+const manrope = localFont({
+  src: "./fonts/manrope-latin.woff2",
   variable: "--font-manrope",
-  subsets: ["latin"],
+  weight: "200 800",
+  display: "swap",
 });
 
-const display = DM_Sans({
+const display = localFont({
+  src: "./fonts/dm-sans-latin.woff2",
   variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
 });
 
 // Documents only (certificates and other exports): EB Garamond, design spec section 3.
-const garamond = EB_Garamond({
+const garamond = localFont({
+  src: "./fonts/eb-garamond-latin.woff2",
   variable: "--font-garamond",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: "400 600",
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "./fonts/geist-mono-latin.woff2",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: "100 900",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
