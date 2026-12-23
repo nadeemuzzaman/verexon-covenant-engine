@@ -7,6 +7,8 @@ import { NavMain } from "@/components/nav-main"
 import { BrandMark } from "@/components/brand-mark"
 import { NavUser } from "@/components/nav-user"
 import { navFor } from "@/components/nav-config"
+import { SuiteSwitcher } from "@/components/suite-switcher"
+import type { SuiteNav } from "@/lib/suite"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
@@ -16,9 +18,10 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   companyName?: string | null
   perspective: "borrower" | "lender"
   isAdmin?: boolean
+  suite?: SuiteNav
 }
 
-export function AppSidebar({ userEmail, userName, productName, companyName, perspective, isAdmin = false, ...props }: AppSidebarProps) {
+export function AppSidebar({ userEmail, userName, productName, companyName, perspective, isAdmin = false, suite, ...props }: AppSidebarProps) {
   const nav = navFor(perspective)
   return (
     <Sidebar variant="inset" {...props}>
@@ -34,6 +37,7 @@ export function AppSidebar({ userEmail, userName, productName, companyName, pers
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        {suite && <SuiteSwitcher suite={suite} />}
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={nav.monitor} label="Monitor" />
