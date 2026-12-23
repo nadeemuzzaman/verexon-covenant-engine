@@ -192,6 +192,11 @@ export type Covenant = {
    * frequency. Missing or empty: one frequency throughout.
    */
   frequencyChanges?: FrequencyChange[]
+  /**
+   * COV-46: the agreement deems a financial covenant breach remedied if the
+   * covenant is met at the next test date. Missing: no such provision.
+   */
+  deemedRemedy?: boolean
   /** Fixed charge cover only (COV-39). Missing: not set (lease payments counted as entered). */
   leaseBasis?: LeaseBasis | null
   /**
@@ -276,6 +281,8 @@ export type TestResult = {
    * test's twelve months (COV-01), oldest first. Empty when none.
    */
   carriedCures?: CarriedCure[]
+  /** COV-46: a breach the agreement deems remedied by compliance at this next test date. */
+  deemedRemediedAt?: string | null
   /** The waiver letter or amendment behind a waived result (COV-12); set only when waived. */
   waiverReference?: string | null
   /** Set by the data layer: reasons the result rests on inputs with unreviewed warnings. */

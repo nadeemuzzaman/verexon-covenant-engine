@@ -278,6 +278,13 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
             </select>
           </Field>
         )}
+        <div className="space-y-1.5">
+          <span className="block text-sm font-medium">Deemed remedy</span>
+          <label className="flex min-h-9 items-center gap-2 text-sm">
+            <input type="checkbox" id="c-deemedremedy" name="deemed_remedy" defaultChecked={covenant?.deemedRemedy ?? false} className="size-4 accent-[var(--primary)]" />
+            A breach is deemed remedied if the covenant is met at the next test date
+          </label>
+        </div>
         {cure && hint.curable && (
           <div className="space-y-1.5">
             <span className="block text-sm font-medium">Cure restriction</span>

@@ -233,7 +233,7 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
                             <TableCell className="text-right tabular-nums">{fmtMetric(v.covenant.metric, r.threshold, money.fmtCurrencyCompact)}</TableCell>
                             <TableCell className="text-right tabular-nums">{fmtMetric(v.covenant.metric, r.value, money.fmtCurrencyCompact)}</TableCell>
                             <TableCell className="text-right tabular-nums">{fmtPct(r.headroomPct)}</TableCell>
-                            <TableCell><StatusBadge status={r.status} projected={r.projected} provisional={r.provisional} /></TableCell>
+                            <TableCell><StatusBadge status={r.status} projected={r.projected} provisional={r.provisional} remediedAt={r.deemedRemediedAt ? fmtDate(r.deemedRemediedAt) : null} /></TableCell>
                             <TableCell className="max-w-sm truncate pr-3 text-xs text-muted-foreground" title={r.notes.join(" ")}>{r.notes[0] ?? ""}</TableCell>
                           </TableRow>
                         ))}

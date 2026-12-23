@@ -250,6 +250,7 @@ export async function saveCovenantAction(_prev: ActionResult | undefined, fd: Fo
     no_consecutive_cures: noConsecutive,
     cure_carry_forward: cureCarryForward,
     lease_basis: leaseBasis,
+    deemed_remedy: fd.get("deemed_remedy") === "on",
     annualise_from: annualiseFrom,
     definition: longText(fd, "definition", 4000),
     clause_reference: text(fd, "clause_reference", 120),

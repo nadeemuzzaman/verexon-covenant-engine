@@ -157,6 +157,8 @@ export function toCovenant(r: Row): Covenant {
     ...(r.cure_carry_forward === false ? { cureCarryForward: false } : {}),
     // COV-40: present only when the schedule changes frequency.
     ...(frequencyChangesOf(r.frequency_changes).length ? { frequencyChanges: frequencyChangesOf(r.frequency_changes) } : {}),
+    // COV-46: present only when the agreement has the provision.
+    ...(r.deemed_remedy === true ? { deemedRemedy: true } : {}),
     // COV-39: present only when set.
     ...(r.lease_basis === "ebitdar" || r.lease_basis === "ifrs16" ? { leaseBasis: r.lease_basis } : {}),
     ...(typeof r.annualise_from === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.annualise_from) ? { annualiseFrom: r.annualise_from.slice(0, 10) } : {}),

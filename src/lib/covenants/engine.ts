@@ -176,16 +176,44 @@ function runTestMemo(cov: Covenant, testDate: string, periods: FinancialPeriod[]
   const key = `${cov.id}|${testDate}`
   const hit = memo.get(key)
   if (hit) return hit
-  const r = runTest(cov, testDate, periods, cures, opts, memo)
+  const r = runTestCore(cov, testDate, periods, cures, opts, memo)
   memo.set(key, r)
   return r
+}
+
+/**
+ * COV-46: where the agreement deems a financial covenant breach remedied when
+ * the covenant is met at the next test date, a breach followed by an actual
+ * (not projected) pass at the next test keeps its Breach status in the history
+ * and records the date it was deemed remedied. Applied after the core
+ * calculation, so cure counting and carried cures never depend on it.
+ */
+function withDeemedRemedy(cov: Covenant, r: TestResult, periods: FinancialPeriod[], cures: Cure[], opts: RunOptions, memo: Map<string, TestResult>): TestResult {
+  if (!cov.deemedRemedy || r.status !== "breach") return r
+  const next = nextTestDate(cov, r.testDate)
+  if (next > opts.today) return r
+  const n = runTestMemo(cov, next, periods, cures, opts, memo)
+  if ((n.status !== "pass" && n.status !== "watch") || n.projected) return r
+  return { ...r, deemedRemediedAt: next, notes: [...r.notes, `Deemed remedied: the covenant was met at the next test date (${readableDate(next)}), as the agreement provides. The breach stays in the history.`] }
+}
+
+/** Runs one covenant at one test date (see runTestCore), with any deemed remedy (COV-46). */
+export function runTest(
+  cov: Covenant,
+  testDate: string,
+  periods: FinancialPeriod[],
+  cures: Cure[],
+  opts: RunOptions,
+  memo: Map<string, TestResult> = new Map(),
+): TestResult {
+  return withDeemedRemedy(cov, runTestCore(cov, testDate, periods, cures, opts, memo), periods, cures, opts, memo)
 }
 
 /**
  * Runs one covenant at one test date. `memo` caches earlier tests of the same
  * run, which a later test needs to know which cures still carry (COV-01).
  */
-export function runTest(
+function runTestCore(
   cov: Covenant,
   testDate: string,
   periods: FinancialPeriod[],
@@ -339,7 +367,7 @@ export function runCovenant(
 ): TestResult[] {
   const until = addMonths(opts.today, opts.horizonMonths ?? 12)
   const memo = new Map<string, TestResult>()
-  return testDates(cov, until).map((d) => runTestMemo(cov, d, periods, cures, opts, memo))
+  return testDates(cov, until).map((d) => withDeemedRemedy(cov, runTestMemo(cov, d, periods, cures, opts, memo), periods, cures, opts, memo))
 }
 
 /** The test that matters now: the latest test on or before today with a result, else the latest past one. */

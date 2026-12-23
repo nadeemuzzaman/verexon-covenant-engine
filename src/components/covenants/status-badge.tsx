@@ -7,10 +7,13 @@ export function StatusBadge({
   status,
   projected,
   provisional,
+  remediedAt,
   className,
 }: {
   status: TestStatus
   projected?: boolean
+  /** COV-46: the breach was deemed remedied at this later test date. */
+  remediedAt?: string | null
   /** Reasons the result is provisional (inputs with unreviewed warnings). */
   provisional?: string[]
   className?: string
@@ -23,6 +26,7 @@ export function StatusBadge({
     >
       {STATUS_LABEL[status]}
       {projected && status !== "upcoming" && <span className="font-normal opacity-80">· projected</span>}
+      {status === "breach" && remediedAt && <span className="font-normal opacity-80" data-deemed-remedied>· deemed remedied {remediedAt}</span>}
       {isProvisional && <span className="font-normal opacity-80">· provisional</span>}
     </span>
   )
