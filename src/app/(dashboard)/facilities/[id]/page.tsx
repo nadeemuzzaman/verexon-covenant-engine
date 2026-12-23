@@ -21,6 +21,18 @@ import { FREQUENCY_LABEL } from "@/lib/covenants/engine"
 import { covenantTitle, fmtDate, fmtMetric, fmtPct, thresholdText } from "@/lib/covenants/format"
 import { makeMoneyFormatters } from "@/lib/format-prefs"
 import { canManage, effectiveWatchBuffer } from "@/lib/workspace"
+import { loadObligations } from "@/lib/obligations-data"
+import { OBLIGATION_LABEL, obligationItems, type ObligationStatus } from "@/lib/covenants/obligations"
+import { DeleteObligationButton, DeliveryForm, ObligationForm, UndoDeliveryButton } from "@/components/covenants/obligation-forms"
+import { cn } from "@/lib/utils"
+
+const OBLIGATION_STYLE: Record<ObligationStatus, string> = {
+  on_time: "border-positive/40 text-positive",
+  late: "border-warning/40 text-warning",
+  overdue: "border-negative/40 bg-negative/10 text-negative",
+  due_soon: "border-warning/40 bg-warning/10 text-warning",
+  upcoming: "border-border text-muted-foreground",
+}
 
 export const metadata: Metadata = { title: "Facility" }
 
@@ -44,6 +56,8 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
     ? await db.from("cov_lender_access").select("id, lender_email, status, invited_at, responded_at, note").eq("facility_id", id).in("status", ["invited", "active"]).order("invited_at")
     : { data: [] }
   const access = accessRows ?? []
+  const reporting = await loadObligations(id)
+  const reportingItems = obligationItems(reporting.obligations, reporting.deliveries, [facility], data.today)
 
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 pt-0 md:p-6 md:pt-0">
@@ -345,6 +359,88 @@ export default async function FacilityPage({ params }: { params: Promise<{ id: s
         </CardContent>
       </Card>
       )}
+
+      <Card id="reporting" className="scroll-mt-20" data-reporting>
+        <CardHeader>
+          <CardTitle className="text-sm">Reporting obligations</CardTitle>
+          <CardDescription>
+            What the agreement requires you to deliver besides the compliance certificate, such as audited accounts or management accounts, and how many days after each period end. Each period&apos;s due date is worked out here; record the date each item went to the lender.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {reporting.obligations.length === 0 && <p className="text-sm text-muted-foreground">No reporting obligations recorded for this facility.</p>}
+          {reporting.obligations.map((o) => {
+            const items = reportingItems.filter((i) => i.obligationId === o.id)
+            return (
+              <div key={o.id} className="rounded-md border" data-obligation={o.label}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
+                  <p className="text-sm">
+                    <span className="font-medium">{o.label}</span>
+                    <span className="text-muted-foreground">
+                      {" · "}
+                      {FREQUENCY_LABEL[o.frequency].toLowerCase()}, due {o.dueDays} days after each period end
+                      {o.clauseReference ? ` · clause ${o.clauseReference}` : ""}
+                      {!o.active ? " · not tracked" : ""}
+                    </span>
+                  </p>
+                </div>
+                {o.active && items.length > 0 && (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="pl-3">Period end</TableHead>
+                        <TableHead>Due</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="pr-3 text-right">Delivery</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {[...items].reverse().map((i) => (
+                        <TableRow key={i.periodEnd}>
+                          <TableCell className="pl-3 tabular-nums">{fmtDate(i.periodEnd)}</TableCell>
+                          <TableCell className="tabular-nums">{fmtDate(i.dueDate)}</TableCell>
+                          <TableCell>
+                            <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-xs", OBLIGATION_STYLE[i.status])}>
+                              {OBLIGATION_LABEL[i.status]}
+                              {i.status === "overdue" ? `, ${-i.daysLeft} day${i.daysLeft === -1 ? "" : "s"} late` : i.status === "due_soon" ? `, ${i.daysLeft} day${i.daysLeft === 1 ? "" : "s"} left` : ""}
+                            </span>
+                          </TableCell>
+                          <TableCell className="pr-3">
+                            <div className="flex justify-end">
+                              {i.delivery ? (
+                                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                                  {fmtDate(i.delivery.deliveredOn)}
+                                  <UndoDeliveryButton id={i.delivery.id} />
+                                </span>
+                              ) : (
+                                <DeliveryForm obligationId={o.id} periodEnd={i.periodEnd} today={data.today} />
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+                {o.active && items.length === 0 && <p className="border-t px-3 py-2 text-xs text-muted-foreground">The first period ends {fmtDate(o.firstPeriodEnd)}; due dates appear once it has passed.</p>}
+                <details className="border-t">
+                  <summary className="cursor-pointer px-3 py-2 text-xs text-muted-foreground">Edit</summary>
+                  <div className="space-y-3 border-t p-3">
+                    <ObligationForm facilityId={facility.id} obligation={o} />
+                    {manage && <DeleteObligationButton id={o.id} />}
+                  </div>
+                </details>
+              </div>
+            )
+          })}
+          <details className="rounded-md border" open={reporting.obligations.length === 0}>
+            <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Add an obligation</summary>
+            <div className="border-t p-3">
+              <ObligationForm facilityId={facility.id} />
+            </div>
+          </details>
+        </CardContent>
+      </Card>
 
       <details className="rounded-lg border bg-card">
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Edit facility details {facility.isSample && <SampleBadge />}</summary>
