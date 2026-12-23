@@ -24,7 +24,7 @@ const STATUS_HELP: Record<keyof typeof STATUS_LABEL, string> = {
   breach: "Outside the covenant on the test date.",
   waived: "A breach for which a waiver has been recorded.",
   cured: "A breach put right by an equity cure permitted under the agreement.",
-  not_available: "The test date has passed but the figures needed aren't in the workspace.",
+  not_available: "The test date has passed but the figures needed aren't in the workspace, or one of them has a sign that needs checking.",
   upcoming: "The test date is in the future and there are no figures for it yet.",
 }
 
@@ -79,6 +79,8 @@ export default async function HelpPage() {
             <p><span className="font-medium text-foreground">Balances</span> (debt, cash, current assets and liabilities, equity) are taken at the test date.</p>
             <p><span className="font-medium text-foreground">Adjusted EBITDA</span> is reported EBITDA plus the adjustments you record as permitted by the facility. Adjustments above 25% of EBITDA are flagged.</p>
             <p><span className="font-medium text-foreground">Blank is never zero.</span> A blank figure makes the test unavailable. Enter 0 where there truly was nothing.</p>
+            <p><span className="font-medium text-foreground">Signs are checked, never assumed.</span> Outflows (interest, principal, leases, tax, capex) are entered as positive numbers. A negative interest, debt service, debt or current liabilities figure holds the test back with a note to check the sign, so a sign flip in an export can never read as compliant.</p>
+            <p><span className="font-medium text-foreground">Other currencies.</span> Tests and certificates are in US dollars. A sheet in another currency is converted on upload: Gulf currencies pegged to the dollar at their peg, others at the rates in the sheet (average rate for profit and loss, closing rate for balances). The rates used are kept with each period.</p>
             <p><span className="font-medium text-foreground">Headroom</span> is how far the result is from the threshold, as a share of the threshold. <span className="font-medium text-foreground">Cushion</span> is how much the main driver (usually EBITDA) could fall before a breach.</p>
             <p><span className="font-medium text-foreground">Equity cures</span> are added to EBITDA for earnings-based tests, and to cash or equity for balance tests, only where the covenant allows cures and within the number permitted.</p>
           </CardContent>

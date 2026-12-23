@@ -158,7 +158,7 @@ export default async function DashboardPage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {lender ? (
           <>
-            <KpiTile label="Borrowers" value={String(data.borrowers.length)} footnote={`${data.facilities.length} facilities`} href="/borrowers" />
+            <KpiTile label="Borrowers" value={String(data.borrowers.length)} footnote={`${data.facilities.length} ${data.facilities.length === 1 ? "facility" : "facilities"}`} href="/borrowers" />
             <KpiTile label="Outstanding" value={money.fmtCurrencyCompact(totalOutstanding)} footnote={`${fmtPct(totalOutstanding ? atRisk / totalOutstanding : null)} on watch or in breach`} tone={atRisk > 0 ? "warning" : "default"} />
           </>
         ) : (

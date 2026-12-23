@@ -134,6 +134,8 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
     results.filter((r) => r.headroomPct !== null || r.status === "breach").sort((a, b) => (a.status === "breach" ? -1 : 0) - (b.status === "breach" ? -1 : 0) || (a.headroomPct ?? -9) - (b.headroomPct ?? -9))[0] ?? null
   const firstBreach = rows.flatMap((r) => r.results.filter((x) => x.status === "breach").map((x) => ({ c: r.covenant, x }))).sort((a, b) => a.x.testDate.localeCompare(b.x.testDate))[0]
   const savedNow = saved.find((x) => x.id === scenario)
+  // Projections the borrower entered drive the Overview and Test calendar; this page models its own.
+  const enteredProjections = data.periods.filter((p) => p.borrowerId === borrower.id && p.isProjection && p.source !== "forecast").length
 
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 pt-0 md:p-6 md:pt-0">
@@ -157,6 +159,12 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           <p className="text-xs text-muted-foreground">{firstBreach ? covenantTitle(firstBreach.c) : `${covenants.length} covenant${covenants.length === 1 ? "" : "s"} tested`}</p>
         </div>
       </div>
+
+      {enteredProjections > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {borrower.name} also has {enteredProjections} projected period{enteredProjections === 1 ? "" : "s"} entered on Financial inputs. The Overview and Test calendar use those; the cases on this page are built from actual figures only, so their results can differ.
+        </p>
+      )}
 
       <Card>
         <CardHeader>
@@ -208,7 +216,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Tightest point under each preset</CardTitle>
-            <CardDescription>The lowest headroom each covenant reaches in the forecast window, for the base case and the two downside cases.</CardDescription>
+            <CardDescription>The lowest headroom each covenant reaches in the forecast window, for the base case and the two downside cases. Where a case breaches, the first breach date is shown.</CardDescription>
           </CardHeader>
           <CardContent className="overflow-x-auto p-0">
             <table className="w-full min-w-max text-sm">
@@ -225,12 +233,20 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
                   <tr key={c.id}>
                     <td className="px-4 py-2 font-medium">{covenantTitle(c)}</td>
                     {presetRuns.map((p) => {
-                      const t = tightest(p.rows.find((r) => r.covenant.id === c.id)?.results ?? [])
+                      const results = p.rows.find((r) => r.covenant.id === c.id)?.results ?? []
+                      const t = tightest(results)
+                      // For a breach, the first breach date is what the borrower plans around.
+                      const first = results.filter((r) => r.status === "breach").sort((a, b) => a.testDate.localeCompare(b.testDate))[0]
                       return (
                         <td key={p.key} className="px-3 py-2 text-right">
-                          {t ? (
+                          {first ? (
                             <span className="inline-flex items-center gap-2">
-                              <span className="tabular-nums">{t.status === "breach" ? "Breach" : fmtPct(t.headroomPct)}</span>
+                              <span className="font-medium text-negative">Breach</span>
+                              <span className="text-xs text-muted-foreground">from {fmtDate(first.testDate)}</span>
+                            </span>
+                          ) : t ? (
+                            <span className="inline-flex items-center gap-2">
+                              <span className="tabular-nums">{fmtPct(t.headroomPct)}</span>
                               <span className="text-xs text-muted-foreground">{fmtDate(t.testDate)}</span>
                             </span>
                           ) : (

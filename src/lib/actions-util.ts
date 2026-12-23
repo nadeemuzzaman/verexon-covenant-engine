@@ -2,6 +2,7 @@
 // workspace's database session.
 
 import { createSupabaseServerClient, type CovDb } from "@/lib/supabase/auth"
+import { parseAmount } from "@/lib/covenants/parse"
 import { getActiveContext, type WorkspaceContext } from "@/lib/workspace"
 
 export type ActionResult = { ok: boolean; message: string; details?: string[] }
@@ -30,15 +31,12 @@ export function longText(fd: FormData, name: string, max = 2000): string | null 
 export function amount(fd: FormData, name: string): { value: number | null; error: string | null } {
   const raw = String(fd.get(name) ?? "").trim()
   if (!raw) return { value: null, error: null }
-  let s = raw.replace(/[$,\s]/g, "")
-  let neg = false
-  if (/^\(.*\)$/.test(s)) {
-    neg = true
-    s = s.slice(1, -1)
-  }
-  if (!/^-?\d+(\.\d+)?$/.test(s)) return { value: null, error: `"${raw}" is not a number` }
-  const v = Number(s)
-  return { value: neg ? -v : v, error: null }
+  // The same reader as uploads, so a typed figure and an uploaded one are read alike
+  // (brackets, trailing minus, the Unicode minus, "USD", and clear reasons for
+  // other currencies or dots between thousands).
+  const r = parseAmount(raw)
+  if (r.error) return { value: null, error: r.error.replace(/ is not an amount$/, " is not a number") }
+  return { value: r.value, error: null }
 }
 
 export function date(fd: FormData, name: string): string | null {

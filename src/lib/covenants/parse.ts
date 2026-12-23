@@ -119,6 +119,9 @@ export function parseAmount(cell: Cell): { value: number | null; error: string |
     footnote = true
     s = s.replace(FOOTNOTE, "")
   }
+  // European style: dots between thousands, comma for decimals.
+  const euro = s.match(/^\(?-?(\d{1,3}(?:\.\d{3}){2,})(?:,\d+)?-?\)?$/)
+  if (euro) return { value: null, error: `"${String(cell).trim()}" uses dots between thousands. Write it as ${euro[1].replace(/\./g, ",")}` }
   // Unicode minus and dash signs exported by some packages.
   s = s.replace(/[−–]/g, "-")
   let negative = false

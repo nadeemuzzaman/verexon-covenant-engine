@@ -262,6 +262,11 @@ describe("parser details found by the golden packs", () => {
     expect(parseAmount("−1,250").value).toBe(-1250)
     expect(parseAmount("–40").value).toBe(-40)
   })
+  it("explains dots used between thousands", () => {
+    expect(parseAmount("1.234.567").error).toMatch(/dots between thousands. Write it as 1,234,567/)
+    expect(parseAmount("1.234.567,89").error).toMatch(/Write it as 1,234,567/)
+    expect(parseAmount("1.5").value).toBe(1.5)
+  })
   it("reads units written several ways", () => {
     const units = (u: string) => parseInputSheet(parseCsv(`Units,${u}\n${"Period end,2026-03-31\nEBITDA,1\n"}`)).units
     expect(units("USD (000)")).toBe("thousands")

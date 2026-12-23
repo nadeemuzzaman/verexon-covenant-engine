@@ -66,6 +66,8 @@ export type MoneyFormatters = {
   fmtAxis: (n: number) => string
   /** "USD", or "USD thousands" when statements are scaled. */
   unitLabel: string
+  /** Display units per US dollar (1 when figures are shown in USD). */
+  factor: number
 }
 
 export function makeMoneyFormatters(input?: Partial<FormatPrefs> | null): MoneyFormatters {
@@ -113,5 +115,6 @@ export function makeMoneyFormatters(input?: Partial<FormatPrefs> | null): MoneyF
     fmtCurrencyCompact: compact,
     fmtAxis: axis,
     unitLabel: prefs.units === "thousands" ? `${prefs.currency} thousands` : prefs.units === "millions" ? `${prefs.currency} millions` : prefs.currency,
+    factor: k,
   }
 }

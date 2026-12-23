@@ -70,7 +70,7 @@ export function buildBriefing(data: WorkspaceData, deadlines: Deadline[] = [], o
         severity: "critical",
         title: `${name} breached at ${fmtDate(c.testDate)}`,
         when: c.testDate,
-        body: `${who(v)}. ${c.notes[0] ?? "The result is outside the threshold."}${cure} Record a waiver, cure or reset once agreed with the lender.`,
+        body: `${who(v)}. ${c.notes[0] ?? "The result is outside the threshold."}${cure} ${lender ? "Record a waiver, cure or reset once agreed with the borrower." : "Record a waiver, cure or reset once agreed with the lender."}`,
         href: `/facilities/${v.facility.id}#${v.covenant.id}`,
         action: "Open covenant",
       })
@@ -98,7 +98,7 @@ export function buildBriefing(data: WorkspaceData, deadlines: Deadline[] = [], o
         severity: v.projected.status === "breach" ? "critical" : "warning",
         title: `${name} projected to ${v.projected.status === "breach" ? "breach" : "fall into watch"} at ${fmtDate(v.projected.testDate)}`,
         when: v.projected.testDate,
-        body: `${who(v)}. Based on the projections entered. ${v.projected.status === "breach" ? "Time to plan a conversation with the lender, a cure or a reset." : "Headroom narrows to " + fmtPct(v.projected.headroomPct) + "."}`,
+        body: `${who(v)}. Based on the projections entered. ${v.projected.status === "breach" ? (lender ? "Time to talk to the borrower about a cure, a waiver or a reset." : "Time to plan a conversation with the lender, a cure or a reset.") : "Headroom narrows to " + fmtPct(v.projected.headroomPct) + "."}`,
         href: `/facilities/${v.facility.id}#${v.covenant.id}`,
         action: "See projection",
       })
