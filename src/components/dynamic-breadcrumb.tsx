@@ -25,6 +25,7 @@ const labelMap: Record<string, string> = {
   help: "Definitions and help",
   settings: "Settings",
   admin: "Clients and access",
+  suite: "Suite home",
   new: "New",
 }
 

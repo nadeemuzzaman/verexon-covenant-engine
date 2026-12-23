@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { ArrowUpRightIcon, Building2Icon, CheckIcon, LayersIcon } from "lucide-react"
+import Link from "next/link"
+import { ArrowRightIcon, ArrowUpRightIcon, Building2Icon, CheckIcon, LayersIcon } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,8 +61,20 @@ export function SuiteSwitcher({ suite }: { suite: SuiteNav }) {
             {groups.map((g, i) => (
               <React.Fragment key={g.key}>
                 {i > 0 && <DropdownMenuSeparator />}
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">{g.label}</DropdownMenuLabel>
+                <DropdownMenuGroup aria-label={g.label}>
+                  {g.products.length > 1 ? (
+                    // Suite home (merge stage 3): same page in every product of the suite.
+                    <DropdownMenuItem
+                      className="text-xs font-medium text-muted-foreground"
+                      aria-label={`${g.label} home`}
+                      render={<Link href={`/suite?s=${g.key}`} />}
+                    >
+                      <span className="truncate">{g.label}</span>
+                      <ArrowRightIcon className="ml-auto size-3.5!" />
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">{g.label}</DropdownMenuLabel>
+                  )}
                   {g.products.map((p) =>
                     p.current ? (
                       <DropdownMenuItem key={p.key} disabled>
