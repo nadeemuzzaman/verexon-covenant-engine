@@ -4,6 +4,7 @@ import { buildStatus, publishStatus, shortUsd } from "./status"
 import { FIRST_STEPS, suiteOnboarding } from "./onboarding"
 import { entitlementMode, planAnswer } from "./plan"
 import { asFirmRole, canApproveChange, firmCan, firmRoleLabel, invitableRoles } from "./team"
+import { portfolioWatch, STALE_DAYS } from "./portfolio"
 
 const row = (o: Record<string, unknown>) => ({
   workspace_id: "w1", workspace_name: "Alpha Co", workspace_kind: "company", app_key: "cfo_suite", app_name: "CFO Suite",
@@ -152,5 +153,33 @@ describe("firm team roles", () => {
     expect(invitableRoles("owner")).toContain("admin")
     expect(invitableRoles("admin")).not.toContain("admin")
     expect(invitableRoles("editor")).toEqual([])
+  })
+})
+
+describe("portfolio watch", () => {
+  const now = new Date("2027-01-31T00:00:00Z")
+  const fresh = "2027-01-20T00:00:00Z"
+  it("counts each company once, by its worst linked status", () => {
+    const w = portfolioWatch([
+      { company_id: "a", app_key: "cfo_suite", tone: "ok", computed_at: fresh },
+      { company_id: "a", app_key: "covenant_engine", tone: "act", computed_at: fresh },
+      { company_id: "b", app_key: "cfo_suite", tone: "watch", computed_at: fresh },
+      { company_id: "c", app_key: "covenant_engine", tone: "ok", computed_at: fresh },
+    ], now)
+    expect(w).toMatchObject({ act: 1, watch: 1, stale: 0, linked: 3 })
+    expect(w.attention[1]?.label).toBe("1 portfolio company is on watch for runway or covenants")
+    expect(w.attention[0]).toEqual({ label: "1 portfolio company needs action on runway or covenants", tone: "act", path: "/portfolio" })
+  })
+  it("flags figures not updated recently and ignores unknown tones", () => {
+    const w = portfolioWatch([
+      { company_id: "a", app_key: "cfo_suite", tone: "strange", computed_at: "2026-11-01T00:00:00Z" },
+      { company_id: "b", app_key: "cfo_suite", tone: "ok", computed_at: "not a date" },
+    ], now)
+    expect(w.act + w.watch).toBe(0)
+    expect(w.stale).toBe(2)
+    expect(w.attention).toEqual([{ label: `2 portfolio companies: shared figures not updated in ${STALE_DAYS} days`, tone: "watch", path: "/portfolio" }])
+  })
+  it("says nothing when no company is linked", () => {
+    expect(portfolioWatch([], now)).toEqual({ act: 0, watch: 0, stale: 0, linked: 0, attention: [] })
   })
 })

@@ -1,11 +1,12 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "files": {
     "suite-home.ts": "8b1ea6376b4b37954308f2e28bef89b105556cdfba06760e455d12002481b4a7",
     "status.ts": "c6a7b932ba37f6435d4a69eef90b19c754bddad412e9415c4a68b6cfd7e989a6",
     "onboarding.ts": "e2e8442a7e1d689b72caf21346410e44b3ccb4cc0b77e1daba4983486e4a7ce3",
     "plan.ts": "7494e87c5ee5cda1504da9c69be004ca738e36fa077cb31b2ef247502a514270",
     "team.ts": "855ca9c1532c885c726ee66bb9d405a44c0ff01f9611a7fec8713fe939793ac3",
-    "kit.test.ts": "c735a76b5dfb5e7f33fbf05fd9a00f1478b700caf177a4584c832c26291fdb35"
+    "portfolio.ts": "5c801d5f014696dabd131a0442d43f45ed93e2044d6398e5a2d543433072ab29",
+    "kit.test.ts": "63bb51f9134e71390140bb3e4c771cfe812110447ca0ecdd0f4da621f0d206f8"
   }
 }
