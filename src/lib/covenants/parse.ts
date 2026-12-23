@@ -112,7 +112,7 @@ export function parseAmount(cell: Cell): { value: number | null; error: string |
   const cur = s.match(OTHER_CURRENCY)
   if (cur) {
     const code = (cur[1] || cur[2] || cur[0]).toUpperCase()
-    return { value: null, error: `"${s}" is in ${code}, not USD. Convert it to USD first (the CFO Suite import converts at the daily rate)` }
+    return { value: null, error: `"${s}" is in ${code}, not USD. Enter the amount in US dollars` }
   }
   let footnote = false
   if (FOOTNOTE.test(s)) {
@@ -365,7 +365,9 @@ export function parseInputSheet(rows: Cell[][]): ParseResult {
       }
       const { value, error, footnote } = parseAmount(cell)
       if (error) {
-        problems.push({ severity: "error", where: `${colName(col.idx)}${r + 1}`, message: `${label}: ${error}.` })
+        // In a sheet, the fix for a currency in one cell is a Currency row for the whole sheet.
+        const hint = / not USD\. /.test(error) ? " or, for a sheet kept in another currency, add a Currency row (see How to fill in the template)" : ""
+        problems.push({ severity: "error", where: `${colName(col.idx)}${r + 1}`, message: `${label}: ${error}${hint}.` })
         continue
       }
       if (footnote) footnotes.push(`${colName(col.idx)}${r + 1}`)
