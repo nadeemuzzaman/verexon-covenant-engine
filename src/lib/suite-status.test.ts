@@ -114,8 +114,9 @@ describe("pickSuite", () => {
   const p = (key: string, suite: string, current = false): SuiteProduct => ({ key, name: key, url: `https://${key}.verexonconsultancy.com`, current, suite })
   const cov = p("covenant_engine", "both", true)
 
-  it("uses a valid ?s= value", () => {
-    expect(pickSuite("investor", groupBySuite([cov, p("cfo_suite", "founder")]))).toBe("investor")
+  it("uses ?s= only for a suite the user's switcher shows", () => {
+    expect(pickSuite("investor", groupBySuite([cov, p("cfo_suite", "founder"), p("war_room", "investor")]))).toBe("investor")
+    expect(pickSuite("investor", groupBySuite([cov, p("cfo_suite", "founder")]))).toBe("founder")
     expect(pickSuite(["founder", "investor"], [])).toBe("founder")
   })
   it("follows the switcher's grouping when ?s= is missing or invalid", () => {
