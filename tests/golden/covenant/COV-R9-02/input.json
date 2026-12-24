@@ -1,0 +1,15 @@
+{
+  "today": "2026-12-23",
+  "facility": { "name": "Acquisition Facility", "closingDate": "2025-02-15", "note": "LBO closed 15 Feb 2025 (mid-quarter); new senior debt 400 at 10% = 40 a year, about 3.33 a month. The target had no debt before closing, so Q1 2025 interest (5) is 1.5 months of the new facility only." },
+  "proposedField": "Covenant.annualiseFrom (the fix's field). Finance charges since closing should be annualised over the time since closing (365 / days, or 12 / months to the day), not over the full length of the period in which closing fell.",
+  "covenantICR": { "metric": "interest_cover", "operator": "min", "threshold": 3.0, "firstTestDate": "2025-03-31", "equityCureAllowed": false, "maxCures": 0, "annualiseFrom": "2025-02-15" },
+  "periods": [
+    { "end": "2024-06-30", "values": { "ebitda": 25, "interest_expense": 0, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2024-09-30", "values": { "ebitda": 25, "interest_expense": 0, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2024-12-31", "values": { "ebitda": 25, "interest_expense": 0, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2025-03-31", "values": { "ebitda": 25, "interest_expense": 5, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2025-06-30", "values": { "ebitda": 25, "interest_expense": 10, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2025-09-30", "values": { "ebitda": 25, "interest_expense": 10, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0 } },
+    { "end": "2025-12-31", "values": { "ebitda": 25, "interest_expense": 10, "scheduled_principal": 0, "taxes_paid": 0, "capex": 0 } }
+  ]
+}

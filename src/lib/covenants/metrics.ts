@@ -221,22 +221,46 @@ export type Annualisation = { scope: "finance" | "all"; since: string; months: n
 
 const FINANCE_FLOWS: ReadonlySet<FlowField> = new Set(["interest_expense", "scheduled_principal"])
 
+/**
+ * Months from the closing date (the facility in place from the start of that
+ * day) to the end of the test date's month, to the day (COV-R9-02): closing on
+ * 15 Feb is half of February, so 15 Feb to 31 Mar is 1.5 months. A closing on
+ * the first of a month gives whole months, as before.
+ */
+export function monthsSinceClosing(since: string, testDate: string): number {
+  const [y, m, d] = since.split("-").map(Number)
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return monthIndex(testDate) - monthIndex(since) + (daysInMonth - d + 1) / daysInMonth
+}
+
 export function annualisation(periods: FinancialPeriod[], testDate: string, since: string | null | undefined): Annualisation | null {
   if (!since || !/^\d{4}-\d{2}-\d{2}$/.test(since) || testDate < since) return null
+  // Every test whose twelve months start before closing is annualised, over the
+  // time since closing (LMA: Finance Charges from the Closing Date to the Test
+  // Date, annualised), not over the length of the periods (COV-R9-02).
+  const months = monthsSinceClosing(since, testDate)
+  if (months <= 0 || months >= 12 - 1e-9) return null
   const sel = selectLtmPeriods(periods, testDate)
   const closeIdx = monthIndex(since)
-  const startsBefore = (p: FinancialPeriod) => monthIndex(p.periodEnd) - p.periodMonths + 1 < closeIdx
+  const closeDay = Number(since.slice(8, 10))
+  const startsBefore = (p: FinancialPeriod) => {
+    const start = monthIndex(p.periodEnd) - p.periodMonths + 1
+    return start < closeIdx || (start === closeIdx && closeDay > 1)
+  }
+  // A period ending on the closing date itself is pre-closing.
   if (!sel.gapAt) {
-    const post = sel.chosen.filter((p) => p.periodEnd >= since)
-    const months = post.reduce((s, p) => s + p.periodMonths, 0)
-    if (months <= 0 || months >= 12) return null
+    const post = sel.chosen.filter((p) => p.periodEnd > since)
+    if (!post.length) return null
     return { scope: "finance", since, months, factor: 12 / months, periods: post, straddles: post.find(startsBefore) ?? null }
   }
   // Nothing before closing: build the twelve months from the figures since then.
-  if (monthIndex(sel.gapAt) >= closeIdx || !sel.chosen.length || sel.chosen.some((p) => p.periodEnd < since)) return null
-  const months = sel.chosen.reduce((s, p) => s + p.periodMonths, 0)
-  if (months <= 0 || months >= 12) return null
+  if (monthIndex(sel.gapAt) >= closeIdx || !sel.chosen.length || sel.chosen.some((p) => p.periodEnd <= since)) return null
   return { scope: "all", since, months, factor: 12 / months, periods: sel.chosen, straddles: sel.chosen.find(startsBefore) ?? null }
+}
+
+/** "3" or "10.5": months since closing as shown on the calculation. */
+function monthsText(m: number): string {
+  return Number.isInteger(Math.round(m * 1000) / 1000) ? String(Math.round(m)) : (Math.round(m * 10) / 10).toFixed(1)
 }
 
 function finish(partial: Partial<MetricComputation>): MetricComputation {
@@ -334,14 +358,14 @@ export function computeMetric(def: MetricDef, input: Ctx): MetricComputation {
   }
   if (ann && annualised.size) {
     const what = ann.scope === "all" ? "Every twelve-month figure" : [...annualised].map((f) => fieldLabel(f).toLowerCase()).join(" and ").replace(/^./, (c) => c.toUpperCase())
-    const m = ann.months
+    const m = monthsText(ann.months)
     notes.push(
-      `${what} ${ann.scope !== "all" && annualised.size > 1 ? "are" : "is"} annualised from the closing date (${readableDate(ann.since)}): ${m} month${m === 1 ? "" : "s"} since closing × 12/${m}${ann.scope === "all" ? ", as there are no figures before closing" : ", so the twelve months don't mix in the capital structure before closing"}.`,
+      `${what} ${ann.scope !== "all" && annualised.size > 1 ? "are" : "is"} annualised from the closing date (${readableDate(ann.since)}): ${m} month${m === "1" ? "" : "s"} since closing × 12/${m}${ann.scope === "all" ? ", as there are no figures before closing" : ", so the twelve months don't mix in the capital structure before closing"}.`,
     )
-    if (ann.straddles) notes.push(`The period ending ${readableDate(ann.straddles.periodEnd)} starts before the closing date; it is treated as if the post-closing structure applied for all of it.`)
+    if (ann.straddles) notes.push(`The period ending ${readableDate(ann.straddles.periodEnd)} starts before the closing date. Its ${[...annualised].map((f) => fieldLabel(f).toLowerCase()).join(" and ") || "figures"} must be the amounts since closing only; the annualisation counts only the time since closing.`)
   }
   // Label for a flow on the calculation: LTM, or since closing and annualised.
-  const flowLabel = (f: FlowField, ltmLabel: string) => (annualised.has(f) ? `${ltmLabel.replace(/^LTM /, "").replace(/^./, (c) => c.toUpperCase())} since closing, annualised (× 12/${ann!.months})` : ltmLabel)
+  const flowLabel = (f: FlowField, ltmLabel: string) => (annualised.has(f) ? `${ltmLabel.replace(/^LTM /, "").replace(/^./, (c) => c.toUpperCase())} since closing, annualised (× 12/${monthsText(ann!.months)})` : ltmLabel)
   const balances: Partial<Record<BalanceField, number>> = {}
   for (const b of def.balances) {
     const r = pointBalance(ctx.periods, ctx.testDate, b)

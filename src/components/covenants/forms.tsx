@@ -300,7 +300,7 @@ export function CovenantForm({ facilityId, covenant, defaultBuffer, definitions 
           <Field
             label="Closing date (optional)"
             htmlFor="c-annualise"
-            hint="For tests in the first year after closing, interest (and for debt service, scheduled principal) since closing is annualised instead of summing twelve months that include the old capital structure. Blank uses plain twelve-month sums."
+            hint="For tests in the first year after closing, interest (and for debt service, scheduled principal) since closing is annualised over the time since closing, to the day of the month, instead of summing twelve months that include the old capital structure. For the period in which closing falls, enter only the amounts after closing. Blank uses plain twelve-month sums."
           >
             <Input id="c-annualise" name="annualise_from" type="date" defaultValue={covenant?.annualiseFrom ?? ""} />
           </Field>

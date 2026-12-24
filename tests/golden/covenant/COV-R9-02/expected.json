@@ -1,0 +1,9 @@
+{
+  "note": "Day basis (LMA: Finance Charges from the Closing Date to the Test Date x 365 / days). Month-to-the-day basis gives 2.50x at every date. Range accepts both.",
+  "interestCover": {
+    "2025-03-31": { "status": "breach", "min": 2.35, "max": 2.55, "dayBasis": 2.41, "appOn8492ae1": "pass 5.00x" },
+    "2025-06-30": { "status": "breach", "min": 2.35, "max": 2.55, "dayBasis": 2.46, "appOn8492ae1": "pass 3.33x" },
+    "2025-09-30": { "status": "breach", "min": 2.35, "max": 2.55, "dayBasis": 2.49, "appOn8492ae1": "watch 3.00x (compliant)" },
+    "2025-12-31": { "status": "breach", "min": 2.35, "max": 2.55, "dayBasis": 2.50, "appOn8492ae1": "breach 2.86x (window starts before closing but is not annualised)" }
+  }
+}

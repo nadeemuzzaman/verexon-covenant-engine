@@ -37,12 +37,19 @@ describe("COV-27 annualised finance charges", () => {
     expect(runTest(cov({ metric: "interest_cover", operator: "min", threshold: 3 }), "2025-06-30", ps, [], opts).status).toBe("not_available")
   })
 
-  it("a closing inside a quarter is noted, and the calculation shows the annualised line", () => {
-    const ps = ["2024-06-30", "2024-09-30", "2024-12-31", "2025-03-31"].map((d, i) => p(d, { ebitda: 25, interest_expense: i < 3 ? 1 : 10 }))
+  it("a closing inside a quarter counts only the time since closing (COV-R9-02), and says so", () => {
+    // Closing 15 Feb: Q1 interest since closing is 5 over 1.5 months, so 40 a year.
+    const ps = ["2024-06-30", "2024-09-30", "2024-12-31", "2025-03-31"].map((d, i) => p(d, { ebitda: 25, interest_expense: i < 3 ? 1 : 5 }))
     const r = runTest(cov({ metric: "interest_cover", operator: "min", threshold: 3, annualiseFrom: "2025-02-15" }), "2025-03-31", ps, [], opts)
     expect(r.value).toBeCloseTo(2.5, 10)
-    expect(r.notes.join(" ")).toMatch(/starts before the closing date/)
-    expect(r.components.find((c) => c.field === "interest_expense")?.label).toBe("Interest expense since closing, annualised (× 12/3)")
+    expect(r.notes.join(" ")).toMatch(/starts before the closing date\. Its interest expense must be the amounts since closing only/)
+    expect(r.components.find((c) => c.field === "interest_expense")?.label).toBe("Interest expense since closing, annualised (× 12/1.5)")
+  })
+  it("the first full-year window after a mid-quarter closing is still annualised (10.5 months)", () => {
+    const ps = ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"].map((d, i) => p(d, { ebitda: 25, interest_expense: i === 0 ? 5 : 10 }))
+    const r = runTest(cov({ metric: "interest_cover", operator: "min", threshold: 3, annualiseFrom: "2025-02-15" }), "2025-12-31", [p("2024-12-31", { ebitda: 25, interest_expense: 0 }), ...ps], [], opts)
+    expect(r.value).toBeCloseTo(100 / 40, 10)
+    expect(r.notes.join(" ")).toMatch(/10\.5 months since closing × 12\/10\.5/)
   })
 
   it("a test date before closing is not annualised", () => {
