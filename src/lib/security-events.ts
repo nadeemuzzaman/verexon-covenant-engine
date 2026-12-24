@@ -15,6 +15,7 @@ export const SECURITY_EVENT_LABEL: Record<string, string> = {
   share_create_user: "User reached the hourly share-link limit",
   share_view_ip: "Address refused: too many share page opens",
   pe_code_user: "User refused: too many investor code checks",
+  rate_table_full: "Rate-limit store full: new addresses allowed without counting (possible flood)",
 }
 
 export async function loadSecurityEvents(days = 7): Promise<{ events: SecurityEvent[]; error: string | null }> {
