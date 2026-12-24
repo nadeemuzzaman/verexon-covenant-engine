@@ -6,6 +6,7 @@
 // chunks. Styles keep 'unsafe-inline': charts and the UI library set inline
 // styles, and styles cannot run code.
 
+import { PRODUCT_ORIGINS } from "@/platform-kit/hosts"
 export function makeNonce(): string {
   const bytes = new Uint8Array(16)
   crypto.getRandomValues(bytes)
@@ -22,9 +23,10 @@ export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV 
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    "frame-src https://challenges.cloudflare.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    `form-action 'self' ${PRODUCT_ORIGINS.join(" ")}`,
     "object-src 'none'",
     "upgrade-insecure-requests",
   ].join("; ")

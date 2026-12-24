@@ -1,33 +1,49 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
-import { ClockIcon, LogOutIcon, ShieldAlertIcon } from "lucide-react"
+import Link from "next/link"
+import { ClockIcon, LogOutIcon, RotateCwIcon, ShieldAlertIcon } from "lucide-react"
 import { AuthShell } from "@/components/auth/auth-shell"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { signOutAction } from "@/app/(auth)/actions"
 import { requireUser } from "@/lib/supabase/auth"
 import { getWorkspaceContext } from "@/lib/workspace"
+import { statusPage } from "@/lib/entitlement"
+import { PLAN_UNKNOWN_MESSAGE } from "@/platform-kit/plan"
 
 export const metadata: Metadata = { title: "Account status" }
 
 export default async function PendingPage() {
   await requireUser()
   const ctx = await getWorkspaceContext()
-  if (!ctx || (ctx.profile.status === "active" && ctx.entitled)) redirect("/dashboard")
+  const page = ctx ? statusPage({ status: ctx.profile.status, entitled: ctx.entitled, planUnknown: ctx.planUnknown }) : null
+  if (!ctx || !page) redirect("/dashboard")
   const platform = ctx.platform
 
-  const suspended = ctx.profile.status === "suspended"
-  const notInPlan = !suspended && ctx.profile.status === "active" && !ctx.entitled
-  const Icon = suspended || notInPlan ? ShieldAlertIcon : ClockIcon
+  const suspended = page === "suspended"
+  const notInPlan = page === "not_in_plan"
+  const planUnknown = page === "plan_unknown"
+  const Icon = suspended || notInPlan || planUnknown ? ShieldAlertIcon : ClockIcon
 
   return (
     <AuthShell
-      title={suspended ? "Access paused" : notInPlan ? "Covenant Engine isn't part of your plan" : "Your workspace is almost ready"}
+      title={
+        suspended
+          ? "Access paused"
+          : notInPlan
+            ? "Covenant Engine isn't part of your plan"
+            : planUnknown
+              ? "Checking your plan"
+              : "Your workspace is almost ready"
+      }
       subtitle={
         suspended
           ? "Access to this account has been paused by Verexon. Your data is kept safe and nothing has been deleted."
           : notInPlan
             ? "Your account is active, but your plan doesn't include Covenant Engine yet. Write to us and we'll add it."
-            : "Your email is confirmed. Verexon reviews each new workspace before it opens; you'll be able to sign in as soon as it's approved."
+            : planUnknown
+              ? PLAN_UNKNOWN_MESSAGE
+              : "Your email is confirmed. Verexon reviews each new workspace before it opens; you'll be able to sign in as soon as it's approved."
       }
     >
       <div className="space-y-5">
@@ -49,6 +65,11 @@ export default async function PendingPage() {
           </a>
           .
         </p>
+        {planUnknown && (
+          <Link href="/dashboard" prefetch={false} className={cn(buttonVariants(), "w-full")}>
+            <RotateCwIcon className="size-4" /> Try again
+          </Link>
+        )}
         <form action={signOutAction}>
           <Button type="submit" variant="outline" className="w-full">
             <LogOutIcon className="size-4" /> Sign out

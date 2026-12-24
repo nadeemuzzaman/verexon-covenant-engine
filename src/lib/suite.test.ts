@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildSuiteNav, groupBySuite, safeProductUrl, workspaceHasApp, type SuiteProduct } from "./suite"
+import { buildSuiteNav, groupBySuite, safeProductUrl, workspaceHasApp, type SuiteProduct, workspaceToOpen } from "./suite"
 
 const apps = [
   { key: "cfo_suite", name: "CFO Suite", suite: "founder", base_url: "https://cfo.verexonconsultancy.com" },
@@ -30,9 +30,11 @@ describe("buildSuiteNav", () => {
 })
 
 describe("safeProductUrl", () => {
-  it("keeps only https Verexon or Vercel origins", () => {
+  it("keeps only the four product addresses (kit hosts.ts)", () => {
     expect(safeProductUrl("https://cfo.verexonconsultancy.com/x")).toBe("https://cfo.verexonconsultancy.com")
-    expect(safeProductUrl("https://verexon-cfo-suite.vercel.app")).toBe("https://verexon-cfo-suite.vercel.app")
+    expect(safeProductUrl("https://verexon-cfo-suite.vercel.app")).toBeNull()
+    expect(safeProductUrl("https://anyone.vercel.app")).toBeNull()
+    expect(safeProductUrl("https://other.verexonconsultancy.com")).toBeNull()
     expect(safeProductUrl("https://verexonconsultancy.com.evil.io")).toBeNull()
     expect(safeProductUrl("javascript:alert(1)")).toBeNull()
   })
@@ -72,5 +74,34 @@ describe("groupBySuite", () => {
   })
   it("is filled in by buildSuiteNav", () => {
     expect(buildSuiteNav(apps, ws, "covenant_engine", "company").groups.map((g) => g.label)).toEqual(["Founder suite"])
+  })
+})
+describe("workspaceToOpen (rehearsal finding: open a product in the workspace that holds it)", () => {
+  const ws = (id: string, name: string, apps: string[], is_active: boolean, kind = "firm") => ({ id, kind, name, apps, is_active })
+  it("needs no switch when an active workspace holds the product", () => {
+    expect(workspaceToOpen([ws("a", "Own firm", ["pe_command_center"], true)], "pe_command_center")).toBeNull()
+  })
+  it("names the holding workspace when the active one lacks the product", () => {
+    const rows = [ws("own", "Own firm", ["war_room"], true), ws("pay", "Paying Capital", ["pe_command_center", "war_room"], false)]
+    expect(workspaceToOpen(rows, "pe_command_center")).toEqual({ id: "pay", name: "Paying Capital" })
+  })
+  it("returns null when no workspace holds the product, and ignores bad rows", () => {
+    expect(workspaceToOpen([null, 3, { id: "x", apps: "pe_command_center" }], "pe_command_center")).toBeNull()
+  })
+  it("buildSuiteNav marks only products that need a switch", () => {
+    const apps = [
+      { key: "war_room", name: "M&A War Room", suite: "investor", base_url: "https://warroom.verexonconsultancy.com" },
+      { key: "pe_command_center", name: "PE Command Center", suite: "investor", base_url: "https://pe.verexonconsultancy.com" },
+      { key: "cfo_suite", name: "CFO Suite", suite: "founder", base_url: "https://cfo.verexonconsultancy.com" },
+    ]
+    const rows = [
+      ws("c1", "Acme", ["cfo_suite"], true, "company"),
+      ws("own", "Own firm", ["war_room"], true),
+      ws("pay", "Paying Capital", ["pe_command_center"], false),
+    ]
+    const nav = buildSuiteNav(apps, rows, "cfo_suite", "company")
+    expect(nav.products.find((p) => p.key === "pe_command_center")?.via).toEqual({ id: "pay", name: "Paying Capital" })
+    expect(nav.products.find((p) => p.key === "war_room")?.via).toBeUndefined()
+    expect(nav.products.find((p) => p.key === "cfo_suite")?.via).toBeUndefined()
   })
 })

@@ -4,6 +4,8 @@
  * Each product keeps its own name and address; this only links between them.
  */
 
+import { productOriginOf } from "@/platform-kit/hosts"
+
 export interface SuiteProduct {
   key: string
   name: string
@@ -11,6 +13,12 @@ export interface SuiteProduct {
   current: boolean
   /** founder, investor or both (platform.apps.suite). */
   suite: string
+  /**
+   * Set when none of the user's active workspaces holds this product: opening it
+   * first makes this workspace active, so the product doesn't say "not part of
+   * your plan" (rehearsal finding, 23 Dec). Shown beside the product's name.
+   */
+  via?: { id: string; name: string }
 }
 
 export interface SuiteGroup {
@@ -40,16 +48,23 @@ type Row = Record<string, unknown>
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? (v.filter((r) => r && typeof r === "object") as Row[]) : [])
 const text = (v: unknown): string => (typeof v === "string" ? v : "")
 
-/** Only https addresses on a Verexon or Vercel host are linked, so a bad row can't send a user elsewhere. */
+/** Only the products' own addresses (kit hosts.ts), so a bad row can't send a user elsewhere. */
 export function safeProductUrl(raw: unknown): string | null {
-  try {
-    const u = new URL(text(raw))
-    if (u.protocol !== "https:") return null
-    if (!/(^|\.)verexonconsultancy\.com$/.test(u.hostname) && !/\.vercel\.app$/.test(u.hostname)) return null
-    return u.origin
-  } catch {
-    return null
-  }
+  return productOriginOf(raw)
+}
+
+/**
+ * The workspace to open a product in, when no active workspace holds it: the
+ * first one by name that does. Null when an active workspace already holds it
+ * (no switch needed) or when none of the user's workspaces does.
+ */
+export function workspaceToOpen(workspaces: unknown, productKey: string): { id: string; name: string } | null {
+  const holding = rows(workspaces).filter(
+    (r) => text(r.id) && Array.isArray(r.apps) && (r.apps as unknown[]).includes(productKey),
+  )
+  if (holding.length === 0 || holding.some((r) => r.is_active === true)) return null
+  const first = holding[0]
+  return { id: text(first.id), name: text(first.name) || "Unnamed" }
 }
 
 export function buildSuiteNav(apps: unknown, workspaces: unknown, appKey: string, kind: "company" | "firm"): SuiteNav {
@@ -58,7 +73,8 @@ export function buildSuiteNav(apps: unknown, workspaces: unknown, appKey: string
     const url = safeProductUrl(r.base_url)
     const key = text(r.key)
     if (!key || !url) continue
-    products.push({ key, name: text(r.name) || key, url, current: key === appKey, suite: text(r.suite) })
+    const via = key === appKey ? null : workspaceToOpen(workspaces, key)
+    products.push({ key, name: text(r.name) || key, url, current: key === appKey, suite: text(r.suite), ...(via ? { via } : {}) })
   }
   const companies: SuiteCompany[] = rows(workspaces)
     .filter((r) => r.kind === kind && Array.isArray(r.apps) && (r.apps as unknown[]).includes(appKey))

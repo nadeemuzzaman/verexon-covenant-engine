@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { resendConfirmationAction, signUpAction } from "@/app/(auth)/actions"
 import { FormMessage } from "@/components/auth/form-message"
+import { TurnstileField } from "@/components/auth/turnstile-field"
 import { PasswordField } from "@/components/auth/password-field"
 import { cn } from "@/lib/utils"
 
@@ -75,6 +76,7 @@ export function SignUpForm() {
         <label htmlFor="website">Website</label>
         <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
       </div>
+      <TurnstileField />
       <Button type="submit" className="w-full" disabled={pending}>
         {pending && <Loader2Icon className="size-4 animate-spin" />}
         Create workspace

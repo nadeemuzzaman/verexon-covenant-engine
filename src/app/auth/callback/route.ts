@@ -1,15 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
 import { safeRedirectPath } from "@/lib/auth/safe-next"
+import { safePath } from "@/platform-kit/suite-home"
 
 // Landing point for Supabase email links (sign-up confirmation, password reset) that use
 // the PKCE "code" flow. Exchanges the one-time code for a session cookie.
 export async function GET(request: NextRequest) {
   const url = request.nextUrl
   const code = url.searchParams.get("code")
-  // Only same-site paths (PLAT-04): "/\\evil.example" would otherwise resolve to another host.
+  // Only same-site paths (PLAT-04, review REV-10): the kit's safePath first, then this
+  // app's stricter check (encoded and control-character forms); either refusing gives /dashboard.
   const nextParam = url.searchParams.get("next")
-  const next = nextParam === null ? "/dashboard" : safeRedirectPath(nextParam)
+  const kitSafe = nextParam === null ? "/dashboard" : safePath(nextParam)
+  const next = kitSafe === null ? "/dashboard" : safeRedirectPath(kitSafe)
   const isRecovery = next === "/update-password"
 
   if (code) {

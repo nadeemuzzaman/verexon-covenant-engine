@@ -23,6 +23,8 @@ import { STATUS_RANK } from "@/lib/covenants/engine"
 import { makeMoneyFormatters } from "@/lib/format-prefs"
 import { effectiveWatchBuffer } from "@/lib/workspace"
 import { redirect } from "next/navigation"
+import { after } from "next/server"
+import { publishCovenantStatus } from "@/lib/suite-status"
 
 export const metadata: Metadata = { title: "Overview" }
 
@@ -97,6 +99,8 @@ export default async function DashboardPage() {
   const flagged = unreviewedWarnings(data)
   const briefing = buildBriefing(data, await loadDeadlines(data), await loadObligationItems(data), data.ctx.profile.isPlatformAdmin ? lastDay((await loadSecurityEvents(1)).events).length : 0)
   const buffer = effectiveWatchBuffer(ctx) / 100
+  // Suite home summary (merge stage 3): runs alongside the page, never blocks or fails it.
+  after(publishCovenantStatus(data))
 
   const headroom: HeadroomDatum[] = tested
     .filter((v) => v.current && v.current.headroomPct !== null)
