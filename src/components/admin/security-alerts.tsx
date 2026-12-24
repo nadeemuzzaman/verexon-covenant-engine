@@ -5,7 +5,7 @@ import { SECURITY_EVENT_LABEL, lastDay, type SecurityEvent } from "@/lib/securit
 
 const when = (iso: string) => <LocalTime iso={iso} style="short" />
 
-export function SecurityAlerts({ events, error }: { events: SecurityEvent[]; error: string | null }) {
+export function SecurityAlerts({ events, error, secretMissing = false }: { events: SecurityEvent[]; error: string | null; secretMissing?: boolean }) {
   const day = lastDay(events)
   const locks = events.filter((e) => e.kind === "sign_in_account").length
   return (
@@ -22,6 +22,11 @@ export function SecurityAlerts({ events, error }: { events: SecurityEvent[]; err
           Recorded when a limit is reached on sign-in, sign-up, emailed links, imports or share links. Only the start of a hashed key is kept, so the same key means the same address or account, but no email or address is stored. A run of locks or refusals from one key points to someone guessing passwords.
         </CardDescription>
       </CardHeader>
+      {secretMissing && (
+        <CardContent className="text-sm text-negative" data-rate-secret-missing>
+          COV_RATE_LIMIT_SECRET isn&apos;t set on this deployment, so per-account sign-in and email limits are off (address limits still apply). Set it to 32 or more random characters in the hosting environment variables and redeploy.
+        </CardContent>
+      )}
       {error && <CardContent className="text-sm text-negative">{error}</CardContent>}
       {events.length > 0 && (
         <CardContent className="overflow-x-auto p-0 pb-2">

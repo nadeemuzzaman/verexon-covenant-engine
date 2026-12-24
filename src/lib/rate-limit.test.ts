@@ -46,4 +46,21 @@ describe("rate-limit keys (COV-07)", () => {
     expect(rows.length).toBe(Object.keys(LIMITS).length)
     for (const [bucket, limit, window] of rows) expect(LIMITS[bucket as keyof typeof LIMITS], bucket).toEqual({ limit, window })
   })
+
+  it("COV-R9-01: in production without the secret, email-keyed buckets are skipped; address buckets stay", async () => {
+    const { skipBucket } = await import("@/lib/rate-limit")
+    const saved = process.env.COV_RATE_LIMIT_SECRET
+    delete process.env.COV_RATE_LIMIT_SECRET
+    try {
+      expect(skipBucket("sign_in_account", { VERCEL_ENV: "production" } as never)).toBe(true)
+      expect(skipBucket("email_account", { VERCEL_ENV: "production" } as never)).toBe(true)
+      expect(skipBucket("sign_in_ip", { VERCEL_ENV: "production" } as never)).toBe(false)
+      expect(skipBucket("sign_in_account", { VERCEL_ENV: "preview" } as never)).toBe(false)
+      process.env.COV_RATE_LIMIT_SECRET = "x".repeat(40)
+      expect(skipBucket("sign_in_account", { VERCEL_ENV: "production" } as never)).toBe(false)
+    } finally {
+      if (saved === undefined) delete process.env.COV_RATE_LIMIT_SECRET
+      else process.env.COV_RATE_LIMIT_SECRET = saved
+    }
+  })
 })

@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { rateSecretMissingInProduction } from "@/lib/rate-limit"
 import { notFound } from "next/navigation"
 import { AdminClient, type AdminUserRow } from "@/components/admin/admin-client"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
@@ -29,5 +30,5 @@ export default async function AdminPage() {
     covenants: Number(r.covenants ?? 0),
   }))
   const security = await loadSecurityEvents(7)
-  return <AdminClient rows={rows} requireApproval={ctx.platform.requireApproval} currentUserId={ctx.user.id} loadError={error?.message ?? null} alerts={<SecurityAlerts events={security.events} error={security.error} />} />
+  return <AdminClient rows={rows} requireApproval={ctx.platform.requireApproval} currentUserId={ctx.user.id} loadError={error?.message ?? null} alerts={<SecurityAlerts events={security.events} error={security.error} secretMissing={rateSecretMissingInProduction()} />} />
 }
