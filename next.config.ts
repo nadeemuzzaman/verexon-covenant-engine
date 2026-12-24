@@ -20,7 +20,13 @@ const nextConfig: NextConfig = {
   // otherwise try to resolve.
   serverExternalPackages: ["exceljs"],
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }]
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The emailed-link Continue page (audit SEC-01) must send its POST with a real
+      // Origin, so it keeps the kit's same-origin policy; this later rule wins over the
+      // site-wide one for that route. Pinned by src/lib/confirm-headers.test.ts.
+      { source: "/auth/confirm", headers: [{ key: "Referrer-Policy", value: "same-origin" }] },
+    ]
   },
 }
 
