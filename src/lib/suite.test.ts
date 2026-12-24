@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildSuiteNav, groupBySuite, safeProductUrl, workspaceHasApp, type SuiteProduct, workspaceToOpen } from "./suite"
+import { buildSuiteNav, groupBySuite, safeProductUrl, workspaceHasApp, type SuiteProduct, workspaceToOpen, otherWorkspacesWithApp } from "./suite"
 
 const apps = [
   { key: "cfo_suite", name: "CFO Suite", suite: "founder", base_url: "https://cfo.verexonconsultancy.com" },
@@ -103,5 +103,22 @@ describe("workspaceToOpen (rehearsal finding: open a product in the workspace th
     expect(nav.products.find((p) => p.key === "pe_command_center")?.via).toEqual({ id: "pay", name: "Paying Capital" })
     expect(nav.products.find((p) => p.key === "war_room")?.via).toBeUndefined()
     expect(nav.products.find((p) => p.key === "cfo_suite")?.via).toBeUndefined()
+  })
+})
+
+describe("otherWorkspacesWithApp (not-in-plan page switch)", () => {
+  const ws = [
+    { id: "a", name: "Zeta Co", kind: "company", is_active: true, apps: ["cfo_suite"] },
+    { id: "b", name: "Beta Co", kind: "company", is_active: false, apps: ["cfo_suite", "covenant_engine"] },
+    { id: "c", name: "Alpha Co", kind: "company", is_active: false, apps: ["covenant_engine"] },
+    { id: "d", name: "Gamma Co", kind: "company", is_active: false, apps: ["cfo_suite"] },
+    { id: "", name: "Broken", is_active: false, apps: ["covenant_engine"] },
+  ]
+  it("lists the other workspaces that hold the product, by name", () => {
+    expect(otherWorkspacesWithApp(ws, "covenant_engine")).toEqual([{ id: "c", name: "Alpha Co" }, { id: "b", name: "Beta Co" }])
+  })
+  it("never lists the active workspace and copes with bad input", () => {
+    expect(otherWorkspacesWithApp(ws, "cfo_suite").map((w) => w.id)).toEqual(["b", "d"])
+    expect(otherWorkspacesWithApp(null, "covenant_engine")).toEqual([])
   })
 })

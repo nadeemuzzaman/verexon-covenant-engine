@@ -4,7 +4,7 @@
 // workspace's rows.
 
 import { cache } from "react"
-import { buildSuiteNav, EMPTY_SUITE, type SuiteNav } from "@/lib/suite"
+import { buildSuiteNav, EMPTY_SUITE, otherWorkspacesWithApp, type SuiteNav } from "@/lib/suite"
 import { decideEntitlement, entitlementLookup } from "@/lib/entitlement"
 import type { User } from "@supabase/supabase-js"
 import { createSupabaseServerClient, getCurrentUser, type CovDb } from "@/lib/supabase/auth"
@@ -39,6 +39,8 @@ export type WorkspaceContext = {
   planUnknown: boolean
   /** Links to the user's other Verexon products and companies (merge stage 1). */
   suite: SuiteNav
+  /** Other workspaces of the user's that hold Covenant Engine (for the not-in-plan page). */
+  holdingElsewhere: { id: string; name: string }[]
 }
 
 export const DEFAULT_PLATFORM = { productName: "Verexon", supportEmail: "nadeem@verexonconsultancy.com", requireApproval: false }
@@ -61,6 +63,7 @@ export function parseContext(user: User, raw: Raw | null): WorkspaceContext | nu
     entitled: true,
     planUnknown: false,
     suite: EMPTY_SUITE,
+    holdingElsewhere: [],
     user,
     profile: {
       userId: String(raw.user_id),
@@ -116,6 +119,7 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext | nu
     entitled: plan.entitled,
     planUnknown: plan.planUnknown,
     suite: buildSuiteNav(platform.apps, platform.workspaces, APP_KEY, "company"),
+    holdingElsewhere: otherWorkspacesWithApp(platform.workspaces, APP_KEY),
   }
 })
 

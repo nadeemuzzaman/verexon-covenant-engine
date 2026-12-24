@@ -67,6 +67,17 @@ export function workspaceToOpen(workspaces: unknown, productKey: string): { id: 
   return { id: text(first.id), name: text(first.name) || "Unnamed" }
 }
 
+/**
+ * The user's other workspaces that hold this product, by name: what the "not part of
+ * your plan" page offers when the active company doesn't have it (rehearsal finding).
+ */
+export function otherWorkspacesWithApp(workspaces: unknown, appKey: string): { id: string; name: string }[] {
+  return rows(workspaces)
+    .filter((r) => text(r.id) && r.is_active !== true && Array.isArray(r.apps) && (r.apps as unknown[]).includes(appKey))
+    .map((r) => ({ id: text(r.id), name: text(r.name) || "Unnamed" }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
 export function buildSuiteNav(apps: unknown, workspaces: unknown, appKey: string, kind: "company" | "firm"): SuiteNav {
   const products: SuiteProduct[] = []
   for (const r of rows(apps)) {
