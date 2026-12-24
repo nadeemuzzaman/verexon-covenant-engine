@@ -1,5 +1,7 @@
 "use server"
 
+import { track } from "@/lib/observability/track"
+
 import { createHash } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
@@ -596,6 +598,7 @@ export async function uploadFinancialsAction(_prev: ActionResult | undefined, fd
   const fileSha256 = createHash("sha256").update(Buffer.from(await file.arrayBuffer())).digest("hex")
   const res = await storeParsed(s, borrowerId, parsed.periods, "upload", `${file.name} (${parsed.units === "full" ? "full figures" : parsed.units}${parsed.conversion ? `; ${parsed.conversion.note}` : ""})`, fd.get("replace") === "on", new Map(), fileSha256)
   const warnings = parsed.problems.filter((p) => p.severity === "warning").map((w) => `${w.where}: ${w.message}`)
+  if (res.ok) track("financials_imported", s.ctx.profile.userId, { periods: parsed.periods.length, source: "upload" })
   return { ...res, details: [...(res.details ?? []), ...warnings] }
 }
 
@@ -704,6 +707,7 @@ export async function prepareCertificateAction(_prev: ActionResult | undefined, 
     p_inputs_hash: built.fingerprint,
   })
   if (error) return { ok: false, message: error.code === "23505" ? "A certificate for this facility and date already exists. Open it, or withdraw it first." : dbMessage(error) }
+  track("certificate_prepared", s.ctx.profile.userId, { covenants: built.snapshot.results.length })
   refresh()
   redirect(`/certificates/${String(data)}`)
 }

@@ -1,5 +1,7 @@
 "use server"
 
+import { track } from "@/lib/observability/track"
+
 import { revalidatePath } from "next/cache"
 import { NO_SESSION, dbMessage, session, text } from "@/lib/actions-util"
 import { canManage } from "@/lib/workspace"
@@ -28,6 +30,7 @@ export async function createShareLinkAction(_prev: ShareResult | undefined, fd: 
     return { ok: false, message: error.code === "42501" ? "Only an approved compliance certificate can be shared." : dbMessage(error) }
   }
   revalidatePath(`/certificates/${certificateId}`)
+  track("share_link_created", s.ctx.profile.userId, { days })
   return { ok: true, message: `Link created. It works for ${days} days. Copy it now: it is shown only once.`, path: `/share/${token}` }
 }
 

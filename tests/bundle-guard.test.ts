@@ -94,4 +94,9 @@ describe.skipIf(!built)("browser bundle (after next build)", () => {
       expect(leaked, `${mod} leaked into the browser build; if the build is stale, run pnpm build again`).toEqual([])
     })
   }
+  // production-tools-spec.md rule 7: secret setting names never reach the browser.
+  it("no secret setting name is in the browser chunks", () => {
+    const names = ["SUPABASE_SERVICE_ROLE_KEY", "COV_RATE_LIMIT_SECRET", "SIGNUP_GUARD_SECRET", "UPSTASH_REDIS_REST_TOKEN", "UPSTASH_REDIS_REST_URL", "RESEND_API_KEY", "OBSERVABILITY_HMAC_SECRET", "SENTRY_AUTH_TOKEN", "LANGFUSE_SECRET_KEY", "TURNSTILE_SECRET_KEY"]
+    expect(names.filter((n) => browserCode.includes(n))).toEqual([])
+  })
 })

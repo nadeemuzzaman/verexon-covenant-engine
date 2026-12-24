@@ -1,5 +1,7 @@
 "use server"
 
+import { track } from "@/lib/observability/track"
+
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { createSupabaseServerClient } from "@/lib/supabase/auth"
@@ -54,6 +56,7 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
     await supabase.auth.signOut()
     return { error: "This account doesn't have access to this workspace." }
   }
+  track("signed_in", data.user.id)
   redirect(safeNext(formData.get("next")))
 }
 

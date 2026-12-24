@@ -1,15 +1,28 @@
-import { NextResponse, type NextRequest } from "next/server"
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { authConfig, isEmailAllowed, isPublicPath } from "@/lib/auth/config"
 import { SESSION_MARKER, SHARED_SESSION_MAX_AGE, expireHostOnly, isAuthCookie, serverCookieOptions, sessionCookieOptions, sessionCookieAge } from "@/lib/auth/shared-session"
 import { contentSecurityPolicy, makeNonce } from "@/lib/csp"
+import { capture } from "@/lib/observability/posthog"
 
 // Optimistic gate: refreshes the Supabase session cookie and sends anyone
 // without a valid session to /sign-in (pages) or a 401 (API). The dashboard
 // layout and every API handler re-check the user server-side as well.
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const csp = contentSecurityPolicy(makeNonce())
-  return withCsp(await gate(request, csp), csp)
+  const response = withCsp(await gate(request, csp), csp)
+  if (event && countsAsPageView(request, response)) {
+    // Route pattern only (ids and tokens replaced), no user, no query; share pages never counted.
+    event.waitUntil(capture("page_viewed", { path: request.nextUrl.pathname, headers: request.headers }).catch(() => false))
+  }
+  return response
+}
+
+function countsAsPageView(request: NextRequest, response: NextResponse): boolean {
+  if (request.method !== "GET" || response.status !== 200) return false
+  if (request.headers.get("next-action") || request.headers.get("rsc") || request.headers.get("next-router-prefetch") || request.headers.get("purpose") === "prefetch") return false
+  const p = request.nextUrl.pathname
+  return !/^\/(api|share|auth|_next)(\/|$)/.test(p) && !/\.[a-z0-9]{2,5}$/i.test(p)
 }
 
 // The nonce travels to the app on the request headers (Next.js reads the

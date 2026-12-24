@@ -18,6 +18,7 @@
 import { createHash, createHmac } from "node:crypto"
 import { headers } from "next/headers"
 import type { CovDb } from "@/lib/supabase/auth"
+import { upstashAllows } from "@/lib/observability/upstash"
 
 export type Bucket = "sign_in_ip" | "sign_in_account" | "sign_up_ip" | "email_ip" | "email_account" | "import_user" | "share_create_user" | "share_view_ip" | "pe_code_user"
 
@@ -86,6 +87,8 @@ export async function clientIp(): Promise<string> {
 export async function rateHit(db: CovDb, bucket: Bucket, value: string): Promise<boolean> {
   if (skipBucket(bucket)) return true
   const { limit, window } = LIMITS[bucket]
+  // Upstash is a fast first gate (production-tools-spec.md); the database below stays the authority.
+  if (!(await upstashAllows(bucket, rateKey(bucket, value), limit, window))) return false
   const { data, error } = await db.rpc("cov_rate_hit", { p_bucket: bucket, p_key: rateKey(bucket, value), p_limit: limit, p_window: window })
   if (error) {
     console.warn("[covenant-engine][rate-limit] check failed, allowing:", bucket, error.code)
